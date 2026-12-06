@@ -2988,7 +2988,145 @@ const BATCH21_CARDS=[
   {word:'liked', set:[{def:'enjoyed',svg:LIKED,anim:3800,defAt:3800}]},
 ];
 
-return {ME,MINE,YOU,YOURS,HE,SHE,HIS,HERS,IT,ITS,IT_ANIMAL,ITS_ANIMAL,WE,OURS,THEY,THEIRS,BATCH3:BATCH3_CARDS,BATCH4:BATCH4_CARDS,BATCH6:BATCH6_CARDS,BATCH5:BATCH5_CARDS,BATCH7:BATCH7_CARDS,BATCH8:BATCH8_CARDS,BATCH9:BATCH9_CARDS,R91,BATCH11:BATCH11_CARDS,BATCH12:BATCH12_CARDS,BATCH13:BATCH13_CARDS,BATCH14:BATCH14_CARDS,BATCH15:BATCH15_CARDS,BATCH16:BATCH16_CARDS,BATCH17:BATCH17_CARDS,BATCH18:BATCH18_CARDS,BATCH19:BATCH19_CARDS,BATCH20:BATCH20_CARDS,BATCH21:BATCH21_CARDS};
+/* ---- Batch 22: make family (make, makes, making, made: 2 cards each).
+   Definitions proposed 6 Dec 2026; Axel asked for the cards to be drawn (6 Dec 2026): make (1) "create", (2) "cause to";
+   makes "creates" / "causes to"; making "creating" / "causing to"; made "created" / "caused to".
+   Card 2 picture chosen by Axel (6 Dec 2026): the red person kicks a ball into a tower of blocks, and the tower falls.
+   Verb pattern as batches 18 to 21: base = one scene; -s = the far scene; -ing = the still scene under the time bar (ING_STILL,
+   as letting and liking); past = PAST_ACT. The red person is the meaning carrier (the one who makes), as in do, put and take.
+   Inside the PRON scope, after batch 21. ---- */
+
+/* the arm reaching from the shoulder to a hand point H (as REACH's arm, without the lean) */
+const B22_ARM=(x,H)=>{ const S=[x+2,43], l1=10.8, l2=8.6, D0=Math.hypot(H[0]-S[0],H[1]-S[1]), D=Math.min(D0,l1+l2-.01),
+  ux=(H[0]-S[0])/D0, uy=(H[1]-S[1])/D0, a=(l1*l1-l2*l2+D*D)/(2*D), h=Math.sqrt(Math.max(0,l1*l1-a*a)), mx=S[0]+ux*a, my=S[1]+uy*a;
+  return `M${S[0]} ${S[1]} L${f2(mx-uy*h)} ${f2(my+ux*h)} L${f2(S[0]+ux*D)} ${f2(S[1]+uy*D)}`; };
+/* put an animation into every copy of one path of a drawn person (outline and fill) */
+const B22_ANIM_PATH=(t,d,an)=>t.split(`<path d="${d}"`).map((seg,i)=>i?seg.replace('/>',`>${an}</path>`):seg).join(`<path d="${d}"`);
+const B22_SP=n=>Array(n).fill('0.42 0 0.58 1').join(';');
+
+/* make (1) = create (round 2, Axel, 6 Dec 2026: he builds a tower, and touches each piece): the red person stands at a table with a
+   loose heap of three blocks at the near end. He leans forward, picks up one block, puts it down a little further along, and
+   comes back for the next, until the three blocks stand as a tower; then he straightens up. A block moves only in his hand.
+   The lean and the arm work as in REACH (batch 18): the upper body turns about the hips, and the arm reaches in the body's frame.
+   x: the person; table x+16 to x+50. k: speed (1 = 2.8 s of building). */
+const B22_BLOCK=(x0,y0,s=9)=>`<rect x="${x0}" y="${y0}" width="${s}" height="${s}" rx="1.2" fill="#f2c993" stroke="#5b4a3a" stroke-width="2.2" stroke-linejoin="round"/>`;
+const MAKE_ACT=({x,begin=0.2,red=true,k=0.8})=>{ const s=7, hs=s/2, px=x, py=62, rest=`M${x+2} 43 L${x+6} 53 L${x+13} 58`;
+  const heap=[[x+22.5,53,-25],[x+26.5,56.5,0],[x+20.5,58.5,0]], slot=i=>[x+34,62-hs-s*i];
+  const th={p:[22,36,30],t:[48,38,30]}, kf=[[0,0,null]];
+  heap.forEach((c,i)=>{ const t=0.25+i*0.85, g=[c[0]-3,c[1]], sl=slot(i), q=[sl[0]-3,sl[1]];
+    kf.push([t,th.p[i],g],[t+0.1,th.p[i],g],[t+0.45,th.t[i],q],[t+0.55,th.t[i],q]); });
+  kf.push([2.8,0,null]); const TOT=2.8, kt=kf.map(f=>f2(f[0]/TOT)).join(';'), sp=B22_SP(kf.length-1), dur=f2(TOT*k), b0=f2(begin);
+  const tm=`keyTimes="${kt}" calcMode="spline" keySplines="${sp}" begin="${b0}s" dur="${dur}s" fill="freeze"`;
+  const loc=([wx,wy],deg)=>{ const r=deg*Math.PI/180, dx=wx-px, dy=wy-py; return [px+dx*Math.cos(r)+dy*Math.sin(r), py-dx*Math.sin(r)+dy*Math.cos(r)]; };
+  const arms=kf.map(([t,a,h])=>h?B22_ARM(x,loc(h,a)):rest).join(';');
+  const limb=(c,w)=>`<path d="${rest}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="d" values="${arms}" ${tm}/></path>`;
+  let full=PERSON(x).replace(`<ellipse cx="${x+2}" cy="85" rx="11" ry="2.4" fill="#e2d6c1"/>`,'');
+  const j=full.indexOf(`<rect x="${x-7}" y="38"`), legs=full.slice(0,j);
+  let upper=full.slice(j).split(`<path d="${rest}"`).join('<path d=""'); if(red) upper=RED_BODY(upper);
+  const lean=`<animateTransform attributeName="transform" type="rotate" values="${kf.map(f=>`${f[1]} ${px} ${py}`).join(';')}" ${tm}/>`;
+  /* each block: at the heap until picked up, in the hand while carried, then in its place on the tower */
+  const blocks=heap.map((c,i)=>{ const sl=slot(i), pk=1+i*4, pl=pk+2;
+    const pos=kf.map((f,n)=>n<pk?[0,0]:n<pl?[f[2][0]+3-c[0],f[2][1]-c[1]]:[sl[0]-c[0],sl[1]-c[1]]);
+    const rots=kf.map((f,n)=>n<=pk?c[2]:0);
+    return `<g><animateTransform attributeName="transform" type="translate" values="${pos.map(v=>f2(v[0])+' '+f2(v[1])).join(';')}" ${tm}/>`+
+      `<g transform="rotate(${c[2]} ${c[0]} ${c[1]})"><animateTransform attributeName="transform" type="rotate" values="${rots.map(r=>`${r} ${c[0]} ${c[1]}`).join(';')}" ${tm}/>${B22_BLOCK(c[0]-hs,c[1]-hs,s)}</g></g>`; });
+  /* the block behind is drawn first */
+  return SHADOW(x+2,89,9)+TABLE(x+16,x+50,62)+blocks[1]+blocks[0]+blocks[2]+`<g data-carrier="1.12">${legs}<g>${lean}${upper}${limb('#5b4a3a',6.5)}${limb('#cdbba5',3)}</g></g>`; };
+const MAKE_ONE=svg(FLOOR+FIT(MAKE_ACT({x:34}),20,88));
+const MAKES_1=FAR_SCENE(MAKE_ACT({x:88,begin:1.0}),88,34);
+const MAKING_1=(()=>{ const px=30; return ING_STILL('mkg1',SMALL(px,.62,MAKE_ACT({x:px,begin:0.3,k:0.9})),px,-1); })();
+const MADE_1=PAST_ACT((x,red)=>MAKE_ACT({x,begin:0.1,red}),{from:2.5,to:3.5,a:24});
+
+/* make (2) = cause to (Axel's choice, 6 Dec 2026): the red person kicks a ball; it rolls along the floor (dashed trail behind it,
+   small arrowhead touching its back) into a tower of three blocks, and the tower falls: the top two blocks tumble off to the right.
+   A dashed outline then shows where the tower stood, so the last frame shows the cause (the red person, the trail, the ball) and
+   what it caused. x: the person (facing right); the tower stands at x+52. k: slow motion (making). */
+const KICK_ACT=({x,begin=0.2,red=true,k=1})=>{ const T=v=>f2(begin+v*k), tw=x+52, s=9, h=s/2, bx0=x+17, bx1=tw-h-6.5;
+  /* the front leg swings forward and back */
+  const S2=`M${x+3} 62 L${x+3} 82 L${x+9} 83`, K=`M${x+3} 62 L${x+12} 77 L${x+18} 75.5`;
+  const leg=`<animate attributeName="d" values="${S2};${K};${S2}" keyTimes="0;0.45;1" calcMode="spline" keySplines="${B22_SP(2)}" begin="${T(0)}s" dur="${f2(0.5*k)}s" fill="freeze"/>`;
+  const fig=`<g data-carrier="1.12">${B22_ANIM_PATH(FIG({x,red}),S2,leg)}</g>`;
+  const t1=T(0.22), rd=f2(0.6*k), t2=f2(+t1+0.6*k);
+  const trail=`<g opacity="0"><animate attributeName="opacity" values="0;1" begin="${f2(+t1+0.3*k)}s" dur="${f2(0.3*k)}s" fill="freeze"/>`+
+    TRAIL(`M${bx0} 82 L ${bx1-9} 82`)+CHEV_AT(bx1-6.5,82,0)+`</g>`;
+  const ball=`<g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0 0;${f2(bx1-bx0)} 0" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.6 0.4 1" begin="${t1}s" dur="${rd}s" fill="freeze"/>${SHADOW(bx0,89,6)}${BALL(bx0,82,6,NEUTRAL)}</g>`;
+  /* the tower: the bottom block stays; the middle and top blocks tip over and land on the floor to the right */
+  const fall=(y0,dx,ang,d)=>{ const cx=tw, cy=y0+h, dy=88-h-cy;
+    return `<g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0 0;${f2(dx*0.4)} ${f2(dy*0.15)};${dx} ${dy}" keyTimes="0;0.4;1" calcMode="spline" keySplines="0.4 0 0.8 0.6;0.5 0.2 0.9 0.8" begin="${t2}s" dur="${f2(d*k)}s" fill="freeze"/>`+
+      `<g><animateTransform attributeName="transform" type="rotate" values="0 ${cx} ${cy};${ang} ${cx} ${cy}" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.8 1" begin="${t2}s" dur="${f2(d*k)}s" fill="freeze"/>${B22_BLOCK(cx-h,y0,s)}</g></g>`; };
+  const outline=`<rect x="${tw-h-2}" y="${88-3*s-2}" width="${s+4}" height="${3*s+2}" rx="2" fill="none" stroke="#7a6a58" stroke-width="2" stroke-dasharray="3 3" opacity="0"><animate attributeName="opacity" values="0;1" begin="${f2(+t2+0.55*k)}s" dur="${f2(0.3*k)}s" fill="freeze"/></rect>`;
+  return SHADOW(tw+8,89,14)+outline+B22_BLOCK(tw-h,88-s,s)+fall(88-2*s,10,90,0.5)+fall(88-3*s,21,180,0.6)+trail+ball+fig; };
+const KICK_ONE=svg(FLOOR+FIT(KICK_ACT({x:16}),2,98));
+const MAKES_2=FAR_SCENE(KICK_ACT({x:74,begin:1.0}),74,50);
+const MAKING_2=(()=>{ const px=28; return ING_STILL('mkg2',SMALL(px,.62,KICK_ACT({x:px,begin:0.5,k:1.3})),px,-1); })();
+const MADE_2=PAST_ACT((x,red)=>KICK_ACT({x,begin:0.1,red}),{from:1.7,to:2.7,a:18});
+
+const BATCH22_CARDS=[
+  {word:'make', set:[{def:'create',svg:MAKE_ONE,anim:2600,arrowSide:-1},{def:'cause to',svg:KICK_ONE,anim:1700}]},
+  {word:'makes', set:[{def:'creates',svg:MAKES_1,anim:3400,arrowSide:-1},{def:'causes to',svg:MAKES_2,anim:2600,arrowSide:-1}]},
+  {word:'making', set:[{def:'creating',svg:MAKING_1,...ING18},{def:'causing to',svg:MAKING_2,...ING18}]},
+  {word:'made', set:[{def:'created',svg:MADE_1,anim:4100,defAt:4100},{def:'caused to',svg:MADE_2,anim:3300,defAt:3300}]},
+];
+
+/* ---- Batch 23: contractions (he's, she's, that's, there's, who's, we're, they're, you're, isn't).
+   Definitions (Axel, 6 Dec 2026): each contraction is its two words. The 's words have two cards, "is" then "has" (Axel's choice):
+   he's "he is" / "he has", she's "she is" / "she has", that's "that is" / "that has", there's "there is" / "there has",
+   who's "who is" / "who has"; we're "we are", they're "they are", you're "you are", isn't "is not".
+   Pictures (Axel, 6 Dec 2026): reuse the base cards joined up. "is"/"are" = the pink dashed take-up-space box; "has" = holding the ball.
+   there's (1) reuses the "there" card plus the take-up-space box (Axel's choice).
+   An entry {from:'is', i:0} copies the live card from CARDS when the batch is added (so later changes to the base card carry over);
+   svg replaces its picture, make(svg) changes it. Inside the PRON scope, after batch 22. ---- */
+
+/* she: the far person spoken about with a dress and a ponytail (as in "she") */
+const B23_SHE_IS=FAR_SPACE([[86,{hair:'f'}]]);
+/* she has: the far person holding the ball (as in "has"), with a dress and a ponytail */
+const B23_HUGF=x=>{ let t=FIG({x,red:true,hair:'f'});
+  t=t.split(`<path d="M${x+2} 43 L${x+6} 53 L${x+13} 58"`).join('<path data-old-arm="1" d=""');
+  return t+BALL(x+13,49.5,6)+T_LIMB(`M${x+2} 43 L${x+4} 58 L${x+17} 57.5`,T_SKIN)+HAIR(x,'f','r'); };
+const B23_SHE_HAS=(()=>{ const x=86, s=T_FAR.s;
+  return THIRD_SCENE({lasso:false,target:[x+3,54],box:[x-9*s,30,x+20*s,76],named:AT(x,T_FAR.feet,s,B23_HUGF(x))}); })();
+
+/* we're: the "we" card with the take-up-space box behind the two people */
+const B23_WE_BOX=(()=>{ const ppl=PACK([N(),N({face:'l'})],{gaps:[null,6]}), x1=Math.min(...ppl.map(p=>p.box[0])), x2=Math.max(...ppl.map(p=>p.box[1]));
+  return SPACEBOX(x1-1,18,x2+1,91); })();
+const B23_WERE=s=>s.replace(FLOOR,FLOOR+B23_WE_BOX);
+
+/* that's (1) "that is": the "that" card; the take-up-space box appears round the far ball as it turns red */
+const B23_THAT_IS=THAT_C.svg.replace(PT_GROUND,PT_GROUND+SVG_FADE_IN(SPACEBOX(77,53,91,67),1.0,.3));
+/* that's (2) "that has": the "that" card; the far ball gets its flag (as in "its") once it has turned red */
+const B23_FLAG=(x,y)=>`<path d="M${x+3.5} ${y-3} L ${x+3.5} ${y-15} L ${x+10} ${y-12.2} L ${x+3.5} ${y-9.4}" fill="#e8655f" stroke="#5b4a3a" stroke-width="1.8" stroke-linejoin="round"/>`;
+const B23_THAT_HAS=THAT_C.svg.replace(PT_GROUND,PT_GROUND+SVG_FADE_IN(B23_FLAG(84,61),1.3,.3));
+
+/* there's (1) "there is": the "there" card; the take-up-space box appears over the red spot */
+const B23_SPOT='<ellipse cx="86" cy="64" rx="9" ry="3.5" fill="#f5b8b2" stroke="#d64541" stroke-width="1.6"/>';
+const B23_THERE_IS=s=>s.replace(B23_SPOT,SVG_FADE_IN(SPACEBOX(76,40,96,68),0.3,.3)+B23_SPOT);
+/* there's (2) "there has": the "there" card; a small red person holding the ball (as in "has") appears on the red spot */
+const B23_THERE_HAS=s=>s.replace(B23_SPOT,B23_SPOT+SVG_FADE_IN(`<g data-carrier="1.15">${AT(86,65,.45,HUG({x:86,red:true}))}</g>`,0.3,.3));
+
+/* who's (1) "who is": the "who" card; the take-up-space box round the unknown (dashed) person */
+const B23_WHO_IS=WHO_1.replace('<g data-carrier="1.1">',SPACEBOX(59,17,81,91)+'<g data-carrier="1.1">');
+/* who's (2) "who has": the "who" card; the unknown person holds the ball */
+const B23_WHO_HAS=WHO_1.replace('<g data-carrier="1.1">','<g data-carrier="1.1">'+BALL(81,58,6));
+
+/* isn't "is not": the "is" scene; the person spoken about fades away, leaving the box empty, and the red cross appears over it */
+const B23_ISNT=(()=>{ const p=FARP(86), b=p.box, cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
+  const gone=`<g><animate attributeName="opacity" values="1;0" begin="1.0s" dur="0.4s" fill="freeze"/>${p.svg}</g>`;
+  return THIRD_SCENE({lasso:false,target:[cx,cy],box:[b[0]-4,b[1],b[2]+4,b[3]],
+    named:SPACEBOX(b[0]-4,b[1]-4,b[2]+4,b[3]+3)+gone+B15_X(cx,cy,9,1.5)}); })();
+
+const BATCH23_CARDS=[
+  {word:"he's", set:[{from:'is',def:'he is'},{from:'has',def:'he has'}]},
+  {word:"she's", set:[{from:'is',def:'she is',svg:B23_SHE_IS},{from:'has',def:'she has',svg:B23_SHE_HAS}]},
+  {word:"that's", set:[{from:'that',def:'that is',svg:B23_THAT_IS,anim:1700},{from:'that',def:'that has',svg:B23_THAT_HAS,anim:1900}]},
+  {word:"there's", set:[{from:'there',def:'there is',make:B23_THERE_IS,anim:700},{from:'there',def:'there has',make:B23_THERE_HAS,anim:700}]},
+  {word:"who's", set:[{from:'who',def:'who is',svg:B23_WHO_IS},{from:'who',def:'who has',svg:B23_WHO_HAS}]},
+  {word:"we're", set:[{from:'we',def:'we are',make:B23_WERE}]},
+  {word:"they're", set:[{from:'are',i:1,def:'they are'}]},
+  {word:"you're", set:[{from:'are',i:0,def:'you are'}]},
+  {word:"isn't", set:[{def:'is not',svg:B23_ISNT,anim:2000,defAt:2000}]},
+];
+
+return {ME,MINE,YOU,YOURS,HE,SHE,HIS,HERS,IT,ITS,IT_ANIMAL,ITS_ANIMAL,WE,OURS,THEY,THEIRS,BATCH3:BATCH3_CARDS,BATCH4:BATCH4_CARDS,BATCH6:BATCH6_CARDS,BATCH5:BATCH5_CARDS,BATCH7:BATCH7_CARDS,BATCH8:BATCH8_CARDS,BATCH9:BATCH9_CARDS,R91,BATCH11:BATCH11_CARDS,BATCH12:BATCH12_CARDS,BATCH13:BATCH13_CARDS,BATCH14:BATCH14_CARDS,BATCH15:BATCH15_CARDS,BATCH16:BATCH16_CARDS,BATCH17:BATCH17_CARDS,BATCH18:BATCH18_CARDS,BATCH19:BATCH19_CARDS,BATCH20:BATCH20_CARDS,BATCH21:BATCH21_CARDS,BATCH22:BATCH22_CARDS,BATCH23:BATCH23_CARDS};
 })();
 /* A standard person (no shadow) whose front arm points at (tx,ty), as in the pronoun cards. */
 const POINTING_PERSON=(x,tx,ty)=>{
@@ -3249,6 +3387,10 @@ PRON.BATCH19.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
 PRON.BATCH20.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
 /* batch 21 cards: let and like families (Axel, 6 Dec 2026) */
 PRON.BATCH21.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 22 cards: make family (Axel, 6 Dec 2026) */
+PRON.BATCH22.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 23 cards: contractions (Axel, 6 Dec 2026); {from} copies the live base card */
+PRON.BATCH23.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set.map(x=>{ if(!x.from) return x; const b=CARDS[x.from][x.i||0], {from,i,make,...o}=x; return {...b,...o,svg:make?make(b.svg):(o.svg||b.svg)}; }); });
 
 const SAY={onto:'ontoo','on/to the opposite of right':'on or to the opposite of right'};
 
@@ -3305,7 +3447,11 @@ It was cold, but we went anyway. Anyhow, we got home. Even the cat was wet, and 
 
 "Tadpoles become frogs," said Mia. Ice becomes water, and it is becoming dark. Sam became a teacher. "Did you get my letter?" Mia asked. Rex gets a treat, and Sam is getting a dog. We got a card.
 
-"Let the dog in," said Mia. Sam lets Rex in, and Mia is letting the cat out. "Let's go!" I like cake. Mia likes music, and Sam is liking the film. We liked the park.`;
+"Let the dog in," said Mia. Sam lets Rex in, and Mia is letting the cat out. "Let's go!" I like cake. Mia likes music, and Sam is liking the film. We liked the park.
+
+"Make a house," said Sam. Mia makes a card, and Sam is making a kite. We made a boat. "You make me laugh," said Mia.
+
+"Who's at the door?" Mia asked. "He's my friend," said Sam, "and she's got a cake." "That's kind! There's tea, too." "We're here, and they're coming." "You're early!" "It isn't far."`;
 const TOLD_LIMIT = 4;
 const COLOURS=[["Cream","#FBF5E4"],["Butter","#FBF3C8"],["Peach","#FCE6D6"],["Rose","#F9E1E4"],["Lilac","#ECE4F5"],["Sky","#E1EDF8"],["Aqua","#DDF2EF"],["Mint","#E3F3DF"],["Stone","#EEEDE8"],["White","#FFFFFF"]];
 const GUIDE = {
