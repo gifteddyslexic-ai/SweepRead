@@ -547,8 +547,14 @@ const FIG=p=>{ // one standard person: {x, face:'r'|'l', red, hair}
     t=t.replace(bodyEnd, bodyEnd+`<path d="M${p.x-7} 50 L${p.x+7} 50 L${p.x+12} 72 Q ${p.x} 76, ${p.x-12} 72 Z" fill="#9fb6c9" stroke="#5b4a3a" stroke-width="2.5" stroke-linejoin="round"/>`);
   }
   if(p.walk){ // a moving person walks: front leg forward, back leg behind (Axel, 5 Nov 2026)
-    t=t.split(`M${p.x-3} 62 L${p.x-4} 82 L${p.x+2} 83`).join(`M${p.x-1} 62 L${p.x-8} 80.5 L${p.x-2.5} 83`)
-       .split(`M${p.x+3} 62 L${p.x+3} 82 L${p.x+9} 83`).join(`M${p.x+1} 62 L${p.x+8} 80 L${p.x+14} 81`);
+    const x=p.x, S1=`M${x-3} 62 L${x-4} 82 L${x+2} 83`, S2=`M${x+3} 62 L${x+3} 82 L${x+9} 83`,
+      A1=`M${x-1} 62 L${x-8} 80.5 L${x-2.5} 83`, A2=`M${x+1} 62 L${x+8} 80 L${x+14} 81`,
+      B1=`M${x-1} 62 L${x+7} 80 L${x+13} 81`, B2=`M${x+1} 62 L${x-7} 80.5 L${x-1.5} 83`;
+    if(p.stride){ // the legs move as in walking (Axel, 6 Dec 2026): stride [begin, dur] in s; one step each way every 0.44 s
+      const [b,d]=p.stride, n=Math.max(1,Math.round(d/0.44)), an=v=>`<animate attributeName="d" values="${v.join(';')}" calcMode="discrete" begin="${b}s" dur="0.44s" repeatCount="${n}"/>`;
+      const sw=(S,A,v)=>{ t=t.split(`<path d="${S}"`).map((seg,i)=>i?seg.replace('/>',`>${an(v)}</path>`):seg).join(`<path d="${A}"`); };
+      sw(S1,A1,[A1,S1,B1,S1]); sw(S2,A2,[A2,S2,B2,S2]);
+    } else t=t.split(S1).join(A1).split(S2).join(A2);
   }
   if(p.red) t=RED_BODY(t);
   if(p.point){ // the speaker points at the person or thing the pronoun names (Axel, 4 Nov 2026)
@@ -902,7 +908,7 @@ const DEPTH_WALK=({x,dx,dy,k,begin,dur,face='r',fade=.38,toward=false,fadeAt=nul
     `<g transform="translate(${fx} ${fy})"><g><animateTransform attributeName="transform" type="translate" values="${toward?`${dx} ${dy};0 0`:`0 0;${dx} ${dy}`}" calcMode="spline" keySplines="0.42 0 0.58 1" ${t}/>`+
     `<g><animateTransform attributeName="transform" type="scale" values="${toward?`${k};1`:`1;${k}`}" calcMode="spline" keySplines="0.42 0 0.58 1" ${t}/>`+
     `<g>${pulseAt==null?'':`<animateTransform attributeName="transform" type="scale" values="1;1.25;1" keyTimes="0;0.45;1" begin="${pulseAt}s" dur="0.5s" fill="freeze"/>`}`+
-    `<g transform="translate(${-fx} ${-fy})">${SMALL(x,.62,FIG({x,red:true,walk:true,face}))}</g></g></g></g></g></g>`; };
+    `<g transform="translate(${-fx} ${-fy})">${SMALL(x,.62,FIG({x,red:true,walk:true,face,stride:[begin,dur]}))}</g></g></g></g></g></g>`; };
 /* went, came, gone (Axel, 6 Nov 2026): one blue person stands on the "here" spot at the start of the time line.
    First the faint red person moves in the past: away from beside them into the distance (went, gone), or out of the distance
    toward them (came). Then the blue person moves through time from "here" to "now" (standing legs), with the clock. */
@@ -947,7 +953,7 @@ const SAME=svg(FLOOR+SHADOW(18,89,5)+BALL(18,82,6,NEUTRAL)+
   SHADOW(48,89,9)+BALL(48,78,10)+SHADOW(74,89,9)+BALL(74,78,10));
 
 /* with = alongside: two people walk together; the one alongside has the red torso (Axel, 5 Nov 2026). */
-const WITH=svg(FLOOR+FIT(TRAIL('M8 85 L 40 85')+MOVER(FIG({x:-22,red:true,walk:true})+FIG({x:0,walk:true}),1,36),-1,90));
+const WITH=svg(FLOOR+FIT(TRAIL('M8 85 L 40 85')+MOVER(FIG({x:-22,red:true,walk:true,stride:[0,1]})+FIG({x:0,walk:true,stride:[0,1]}),1,36),-1,90));
 
 /* for (1) = to be given to: the red ball goes from one person's hand to the receiving person (red torso, Axel, 5 Nov 2026). */
 const FOR_GIVEN=svg(FLOOR+FIG({x:20})+FIG({x:80,face:'l',red:true})+TRAIL(MOVES.for)+MBALL(6));
@@ -1122,7 +1128,7 @@ const SVG_FADE_IN=(inner,begin,dur=.3)=>`<g opacity="0"><animate attributeName="
 const WALK_IN=({x,dist,begin,dur=.8,red=true,face='r',extra=''})=>{ const s=face==='l'?-1:1, from=-s*dist;
   if(!dist) return FIG({x,red,face})+extra;
   return `<g transform="translate(${from} 0)"><animateTransform attributeName="transform" type="translate" values="${from} 0;0 0" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${begin}s" dur="${dur}s" fill="freeze"/>`+
-    `<g>${FIG({x,red,face,walk:true})}<set attributeName="opacity" to="0" begin="${begin+dur}s" fill="freeze"/></g>`+
+    `<g>${FIG({x,red,face,walk:true,stride:[begin,dur]})}<set attributeName="opacity" to="0" begin="${begin+dur}s" fill="freeze"/></g>`+
     `<g opacity="0">${FIG({x,red,face})}<set attributeName="opacity" to="1" begin="${begin+dur}s" fill="freeze"/></g>${extra}</g>`; };
 /* The ball held in the hand of a person standing at x, facing right. */
 const HAND5=x=>[x+15,59];
@@ -1656,14 +1662,14 @@ SETC(BATCH3_CARDS,'come',0,{def:'move toward',svg:COME2.svg,anim:COME2.anim});
 const GOES2=(()=>{ const x0=70, fy=T_FAR.feet, dx=20, dy=-14, k=.7, b=0.9, d=1.1;
   const walker=`<g transform="translate(${x0} ${fy})"><g><animateTransform attributeName="transform" type="translate" values="0 0;${dx} ${dy}" ${SPL} begin="${b}s" dur="${d}s" fill="freeze"/>`+
     `<g><animateTransform attributeName="transform" type="scale" values="1;${k}" ${SPL} begin="${b}s" dur="${d}s" fill="freeze"/>`+
-    `<g transform="translate(${-x0} ${-fy})">${AT(x0,fy,T_FAR.s,FIG({x:x0,red:true,walk:true}))}</g></g></g></g>`;
+    `<g transform="translate(${-x0} ${-fy})">${AT(x0,fy,T_FAR.s,FIG({x:x0,red:true,walk:true,stride:[b,d]}))}</g></g></g></g>`;
   return THIRD_SCENE({lasso:false,target:[x0+dx,48],box:[60,30,104,76],
     extra:HERE_SPOT(31,92,31,7)+WALK_ARROW({x0,fy,dx,dy,k,b,d,side:-1,t0:0.35,head:35.4,r:4.8}),
     named:TRAIL_BETWEEN(58,88,x0+dx-3,fy+dy+2)+walker}); })();
 const COMES2=(()=>{ const x0=86, fy=T_FAR.feet, dx=20, dy=-14, k=.7, b=0.9, d=1.1;
   const walker=`<g transform="translate(${x0} ${fy})"><g transform="translate(${dx} ${dy})"><animateTransform attributeName="transform" type="translate" values="${dx} ${dy};0 0" ${SPL} begin="${b}s" dur="${d}s" fill="freeze"/>`+
     `<g transform="scale(${k})"><animateTransform attributeName="transform" type="scale" values="${k};1" ${SPL} begin="${b}s" dur="${d}s" fill="freeze"/>`+
-    `<g transform="translate(${-x0} ${-fy})">${AT(x0,fy,T_FAR.s,FIG({x:x0,red:true,face:'l',walk:true}))}</g></g></g></g>`;
+    `<g transform="translate(${-x0} ${-fy})">${AT(x0,fy,T_FAR.s,FIG({x:x0,red:true,face:'l',walk:true,stride:[b,d]}))}</g></g></g></g>`;
   return THIRD_SCENE({lasso:false,target:[x0+4,52],box:[60,30,104,76],
     extra:HERE_SPOT(31,92,31,7)+WALK_ARROW({x0,fy,dx,dy,k,b,d,side:-1,t0:0.35,head:35.4,r:4.8,toward:true}),
     named:TRAIL_BETWEEN(x0+dx-4,fy+dy+2,60,90)+walker}); })();
@@ -1676,9 +1682,9 @@ const CONT2=(id,inner,extra='',x0=26,x1=84)=>{ const T=2300, a=PC(0.5,T);
     `<rect x="${x0}" y="31" width="${x1+6-x0}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
     .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;animation-timing-function:linear;');
   const mv=AN(id+'m',T,`transform:translateX(${x1-x0}px)`,`0%{transform:translateX(0)}${a}%{transform:translateX(0)}100%{transform:translateX(${x1-x0}px)}`,
-    inner(x0)+LIVE_ARROW(x0,51.4,5,-1,0.02)).replace('ease-in-out','linear');
+    inner(x0,true)+LIVE_ARROW(x0,51.4,5,-1,0.02)).replace('ease-in-out','linear');
   return svg(AN_CALM+TIMELINE_CLOCKS([{x:x0,kind:'past',h:2},{x:56,kind:'now',h:4}])+bar+MOVING_CLOCK(T,x0,x1+6,a,100,2,20,true)+FLOOR+extra+FAINT(inner(x0))+mv); };
-const WALKER=x=>SMALL(x,.62,FIG({x,red:true,walk:true}));
+const WALKER=(x,mv)=>SMALL(x,.62,FIG({x,red:true,walk:true,stride:mv?[0.5,1.8]:null}));
 const ING=(word,def,pic)=>SETC(word==='having'?BATCH4_CARDS:BATCH3_CARDS,word,0,{def,svg:pic,anim:2300,early:true,defAt:0});
 ING('going','moving away',CONT2('gng2',WALKER,HERE_SMALL(9),26,86));
 ING('coming','moving toward',CONT2('cmg2',WALKER,HERE_SMALL(91,'l'),22,70));
@@ -1853,7 +1859,7 @@ const INTENT_LINE=(d,t,dur,end,deg)=>TRAIL_GROW(d,t,dur,end,deg).replace('stroke
 /* go / come (you go, you come): as round 91, but the red arrow is drawn on the top layer, above the speech bubble. It is a
    separate copy that moves exactly with the walker. */
 const YOU_MOVE3=(come)=>{ const T=2000, a=25, b=74, x0=come?92:40, x1=come?62:80, id=come?'com3':'gom3';
-  const walker=(come?LEAD(x0,-1):CHEV(x0-14,1))+FIG({x:x0,red:true,face:come?'l':'r',walk:true});
+  const walker=(come?LEAD(x0,-1):CHEV(x0-14,1))+FIG({x:x0,red:true,face:come?'l':'r',walk:true,stride:[T*a/100000,T*(b-a)/100000]});
   const pic=svg(AN_CALM+FLOOR+FIT(HERE_SPOT(15)+FIG({x:14,point:[come?x1:x1+2,50]})+(come?'':TRAIL(`M${x0} 85 L ${x1-16} 85`))+
     MOVE_X(id,T,x1-x0,a,b,walker)+SHOW_AT(id+'b',T,b,b+10,come?BUBBLE(x1-20,x1+15):BUBBLE(x1-15,x1+20))+
     MOVE_X(id+'a',T,x1-x0,a,b,LIVE_ARROW(x0,29,8,-1,0.05)),5,come?104:102));
@@ -1905,7 +1911,1084 @@ const THE3=(()=>{ const T=3600, s=.62, xp=16, xn=64, t0=0.95, t1=1.95, f=n=>(+n)
     ARR6('the3',39,49,4.2,-1,3.4)); })();
 SETC(BATCH8_CARDS,'the',1,{def:'that one I mentioned',svg:THE3,anim:3700});
 
-return {ME,MINE,YOU,YOURS,HE,SHE,HIS,HERS,IT,ITS,IT_ANIMAL,ITS_ANIMAL,WE,OURS,THEY,THEIRS,BATCH3:BATCH3_CARDS,BATCH4:BATCH4_CARDS,BATCH6:BATCH6_CARDS,BATCH5:BATCH5_CARDS,BATCH7:BATCH7_CARDS,BATCH8:BATCH8_CARDS,BATCH9:BATCH9_CARDS,R91};
+/* ---- Batch 11: some (2 cards), any (2 cards), each, every, everything, either, neither, other (2 cards), others (2 cards).
+   Definitions decided by Axel, 16 Nov 2026 ("every" = "all of them" still awaiting his answer on the wording).
+   Inside the PRON scope: uses the batch 7 helpers (ABALL, ROW_X, RED_FILL), FIG and SVG_FADE_IN. Each card ends with the red
+   dominant arrow (FINALE, from arrow:[x,y,r,side]) and a pulse of the meaning carrier; then the voice. ---- */
+const B11_RED='#e8655f', B11_LINE='#5b4a3a';
+/* a red dashed outline that appears at t (s) */
+const DASH_RING=(cx,cy,r,t)=>SVG_FADE_IN(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#d64541" stroke-width="2.6" stroke-dasharray="4 3"/>`,t,.25);
+const DASH_BOX=(x,y,w,h,t)=>SVG_FADE_IN(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="#d64541" stroke-width="2.6" stroke-dasharray="4 3"/>`,t,.25);
+/* the standard person with a pointing arm that moves from target to target: it lifts to the first by t[0], then swings
+   to each next target, arriving at t[i] (s). Rests pointing at the last. */
+const POINT_SEQ=(x,targets,times)=>{ const sx=x+3, sy=44, f=n=>n.toFixed(1);
+  let body=FIG({x}); body=body.split(`<path d="M${x+2} 43 L${x+6} 53 L${x+13} 58"`).join('<path data-old-arm="1" d=""');
+  const ang=([tx,ty])=>Math.atan2(ty-sy,tx-sx)*180/Math.PI, A=targets.map(ang), T=times[times.length-1]+.05;
+  const vals=[75,75,A[0]], keys=[0,.15/T,times[0]/T];
+  for(let i=1;i<A.length;i++){ vals.push(A[i-1],A[i]); keys.push((times[i]-.32)/T,times[i]/T); }
+  vals.push(A[A.length-1]); keys.push(1);
+  const d='M0 0 L14 0';
+  const arm=`<g transform="translate(${sx} ${sy})"><g transform="rotate(${f(A[A.length-1])})">`+
+    `<animateTransform attributeName="transform" type="rotate" values="${vals.map(f).join(';')}" keyTimes="${keys.map(k=>k.toFixed(3)).join(';')}" dur="${T}s" begin="0s" fill="freeze"/>`+
+    `<path d="${d}" fill="none" stroke="#5b4a3a" stroke-width="6.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#cdbba5" stroke-width="3" stroke-linecap="round"/>`+
+    `<path d="M14 0 L20 0" fill="none" stroke="#5b4a3a" stroke-width="4" stroke-linecap="round"/><path d="M14 0 L20 0" fill="none" stroke="#cdbba5" stroke-width="1.6" stroke-linecap="round"/>`+
+    `<circle cx="14" cy="0" r="3" fill="#cdbba5" stroke="#5b4a3a" stroke-width="1.8"/></g></g>`;
+  return body+arm; };
+/* a ball that is plain and turns red at t */
+const TURN_RED=(x,y,r,t)=>BALL(x,y,r,NEUTRAL)+SVG_FADE_IN(BALL(x,y,r),t);
+/* a ball lifted away at t (as in left 3 and none) */
+const TAKEN=(x,y,r,t)=>`<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -30" begin="${t}s" dur="0.4s" fill="freeze"/><animate attributeName="opacity" values="1;0" begin="${t}s" dur="0.4s" fill="freeze"/>${BALL(x,y,r,NEUTRAL)}</g>`;
+/* a rounded block: the "different shape" in other / others; drops in from above at t */
+const BLOCK=(cx,by,s,fill=B11_RED)=>`<rect x="${cx-s/2}" y="${by-s}" width="${s}" height="${s}" rx="${s*.22}" fill="${fill}" stroke="${B11_LINE}" stroke-width="2.5"/>`+
+  `<path d="M${cx-s*.3} ${by-s*.72} l${s*.22} 0" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
+const DROP_IN=(inner,t)=>`<g opacity="0" transform="translate(0 -30)"><set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/>`+
+  `<animateTransform attributeName="transform" type="translate" values="0 -30;0 0" calcMode="spline" keyTimes="0;1" keySplines="0.5 0 1 1" begin="${t}s" dur="0.35s" fill="freeze"/>${inner}</g>`;
+/* the cup used in either / neither (a plain mug, from the side) */
+const MUG=(cx,by)=>`<path d="M${cx+7} ${by-15} C${cx+14} ${by-15} ${cx+14} ${by-5} ${cx+6} ${by-5}" fill="none" stroke="${B11_LINE}" stroke-width="5.5" stroke-linecap="round"/><path d="M${cx+7} ${by-15} C${cx+14} ${by-15} ${cx+14} ${by-5} ${cx+6} ${by-5}" fill="none" stroke="#9fb6c9" stroke-width="2.5" stroke-linecap="round"/>`+
+  `<path d="M${cx-8} ${by-19} L${cx-7} ${by-2} Q${cx} ${by+1} ${cx+7} ${by-2} L${cx+8} ${by-19} Z" fill="#9fb6c9" stroke="${B11_LINE}" stroke-width="2.5" stroke-linejoin="round"/>`+
+  `<ellipse cx="${cx}" cy="${by-19}" rx="8" ry="2.4" fill="#7f97ab" stroke="${B11_LINE}" stroke-width="2"/>`;
+
+/* A dominant arrow that moves between things (Axel, 16 Nov 2026): it slides in at t0 (s) pointing at (x,y,r) and then
+   moves to each next place: hop (a small jump, as from ball to ball) or a smooth sweep. moves: [{to:[x,y],t,dur,hop}].
+   Built like LIVE_ARROW, so the card's end gives only the pulse. */
+let B11_AN=0;
+const B11_ARROW=(x,y,r,side,t0,moves,maxL=22)=>{ const id='b11a'+(B11_AN++), g=arrowGeom(x,y,r,side,maxL), f=n=>+n.toFixed(1);
+  const L=Math.hypot(g.x2-g.x1,g.y2-g.y1)||1, bx=-(g.x2-g.x1)/L*14, by=-(g.y2-g.y1)/L*14; let px=x, py=y;
+  const mv=moves.map(m=>{ if(m.path) return `<animateMotion path="${m.path}" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="0.4 0 0.6 1" begin="${m.t}s" dur="${m.dur}s" fill="freeze"/>`;
+    const dx=f(m.to[0]-px), dy=f(m.to[1]-py); px=m.to[0]; py=m.to[1];
+    return m.hop
+      ? `<animateTransform attributeName="transform" type="translate" values="0 0;${f(dx/2)} ${f(dy/2-7)};${dx} ${dy}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.3 0.6 0.6 1;0.4 0 0.7 0.4" begin="${m.t}s" dur="${m.dur}s" fill="freeze" additive="sum"/>`
+      : `<animateTransform attributeName="transform" type="translate" values="0 0;${dx} ${dy}" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1" begin="${m.t}s" dur="${m.dur}s" fill="freeze" additive="sum"/>`; }).join('');
+  return `<g data-live="1" opacity="0"><set attributeName="opacity" to="1" begin="${t0}s" fill="freeze"/>`+
+    `<g transform="translate(${f(bx)} ${f(by)})"><animateTransform attributeName="transform" type="translate" values="${f(bx)} ${f(by)};0 0" calcMode="spline" keyTimes="0;1" keySplines="0.3 0.7 0.4 1" begin="${t0}s" dur="0.45s" fill="freeze"/>`+
+    `<g>${mv}${DOMARK(id)}${ARROW_LINE(id,g)}</g></g></g>`; };
+/* hops along a list of x positions (same y), one every `gap` s from t1 */
+const HOPS=(xs,y,t1,gap,dur)=>xs.map((x,i)=>({to:[x,y],t:+(t1+gap*i).toFixed(2),dur,hop:true}));
+
+/* some (1) = a few: six balls on the table; three of them turn red, one after another. */
+const SOME_TOP=[22,32,42,52,62,72].map(x=>x+3);
+const SOME_1=svg(FLOOR+TABLE(14,90,62)+SOME_TOP.map((x,i)=>[1,3,4].includes(i)?TURN_RED(x,56,5,0.3+0.25*[1,3,4].indexOf(i)):BALL(x,56,5,NEUTRAL)).join('')+
+  B11_ARROW(35,56,5,-1,0.9,HOPS([55,65],56,1.45,0.55,0.38)));
+/* a glass, as in "much", with the jug pouring in only a little: the low red water is the meaning (some 2, any 2) */
+let B11_GL=0;
+const LITTLE_GLASS=()=>{ const t0=0.3, t1=0.85, id='b11gl'+(B11_GL++), top=80;
+  const glassBack=`<path d="M57 44 L60 88 L78 88 L81 44 Z" fill="#eaf3f6" opacity=".7"/>`;
+  const stream=`<path d="M60.5 31 Q 67 34, 68.5 46 L 69 87" fill="none" stroke="${RED_FILL}" stroke-width="3" stroke-linecap="round" opacity="0"><set attributeName="opacity" to="1" begin="${t0}s"/><set attributeName="opacity" to="0" begin="${t1}s"/></path>`;
+  const water=`<clipPath id="${id}"><path d="M57 44 L60 88 L78 88 L81 44 Z"/></clipPath><rect x="55" y="${top}" width="30" height="${88-top}" fill="${RED_FILL}" clip-path="url(#${id})"><animate attributeName="y" values="88;${top}" begin="${t0+.15}s" dur="${t1-t0}s" fill="freeze"/><animate attributeName="height" values="0;${88-top}" begin="${t0+.15}s" dur="${t1-t0}s" fill="freeze"/></rect>`;
+  const glass=`<path d="M57 44 L60 88 L78 88 L81 44" fill="none" stroke="#5b4a3a" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const jug=`<g transform="translate(44 30) rotate(55)"><path d="M-9 -12 L10 -12 L8 12 Q 0 15, -8 12 Z" fill="#c9b79c" stroke="#5b4a3a" stroke-width="2.5" stroke-linejoin="round"/><path d="M-9 -6 Q -17 -2, -9 6" fill="none" stroke="#5b4a3a" stroke-width="2.5"/></g>`;
+  return svg(FLOOR+SHADOW(69,89,12)+glassBack+stream+water+glass+jug); };
+const SOME_2=LITTLE_GLASS(), ANY_2=LITTLE_GLASS();
+
+/* any (1) = whichever: the person points at one ball, then the next, then the next; each gets a red dashed outline as the
+   finger reaches it, so any of them would do. */
+const ANY_BALLS=[45,65,85];
+const ANY_1=svg(FLOOR+ANY_BALLS.map(x=>SHADOW(x,89,5)+BALL(x,83,5,NEUTRAL)).join('')+
+  `<g data-carrier="1.15">${ANY_BALLS.map((x,i)=>DASH_RING(x,83,7.5,0.6+0.6*i)).join('')}</g>`+
+  POINT_SEQ(18,ANY_BALLS.map(x=>[x,83]),[0.6,1.2,1.8])+
+  B11_ARROW(45,83,7.5,-1,2.0,HOPS([65,85],83,2.5,0.45,0.38)));
+
+/* each = every single: a small red pointer hops along the row; each ball turns red as it is reached. The pointer goes, then
+   the dominant arrow comes. */
+const EACH_C=(()=>{ const t=i=>0.35+0.3*i, X=ROW_X;
+  const vals=X.map(x=>`${x} 66`).join(';'), keys=X.map((_,i)=>(i/(X.length-1)).toFixed(3)).join(';');
+  const ptr=`<g transform="translate(${X[0]} 66)"><animateTransform attributeName="transform" type="translate" values="${vals}" keyTimes="${keys}" calcMode="spline" keySplines="${X.slice(1).map(()=>'0.5 0 0.5 1').join(';')}" begin="${t(0)}s" dur="${t(X.length-1)-t(0)}s" fill="freeze"/>`+
+    `<animate attributeName="opacity" values="1;0" begin="${t(X.length-1)+.35}s" dur="0.3s" fill="freeze"/>`+
+    `<path d="M0 6 L-5 -1 L-1.8 -1 L-1.8 -7 L1.8 -7 L1.8 -1 L5 -1 Z" fill="#d64541" stroke="#a8322f" stroke-width="1" stroke-linejoin="round"/></g>`;
+  return svg(FLOOR+X.map((x,i)=>SHADOW(x,89,5)+TURN_RED(x,83,5,t(i))).join('')+SVG_FADE_IN(ptr,t(0)-.2,.2)+
+    B11_ARROW(X[0],83,5,-1,2.35,HOPS(X.slice(1),83,2.85,0.25,0.22),15)); })();
+/* every = all of them: the same row; all the balls turn red at once. */
+const EVERY_C=svg(FLOOR+ROW_X.map(x=>SHADOW(x,89,5)+TURN_RED(x,83,5,0.45)).join('')+
+  B11_ARROW(44,83,5,-1,0.9,[{to:[80,83],t:1.45,dur:0.5},{to:[20,83],t:2.05,dur:0.8},{to:[44,83],t:2.95,dur:0.4}],15));
+
+/* everything = all things: a ball, a cup, a box and a book on the table; all of them, and the background too, turn red
+   (Axel, 16 Nov 2026). */
+const EVERYTHING_C=(()=>{ const items=(red)=>{ const c=red?B11_RED:null;
+    return BALL(23,54,6,c||NEUTRAL)+
+      `<path d="M${36} 41 L37 58 Q42 61 47 58 L48 41 Z" fill="${c||'#9fb6c9'}" stroke="${B11_LINE}" stroke-width="2.3" stroke-linejoin="round"/><path d="M48 44 C53 44 53 53 47.5 53" fill="none" stroke="${B11_LINE}" stroke-width="2.3"/><ellipse cx="42" cy="41" rx="6" ry="1.8" fill="${c||'#7f97ab'}" stroke="${B11_LINE}" stroke-width="1.8"/>`+
+      `<rect x="54" y="44" width="15" height="16" rx="1.5" fill="${c||'#f2c993'}" stroke="${B11_LINE}" stroke-width="2.3"/><path d="M54 49 L69 49" stroke="${B11_LINE}" stroke-width="1.8"/>`+
+      `<rect x="72" y="53" width="16" height="7" rx="1.5" fill="${c||'#a7c4a0'}" stroke="${B11_LINE}" stroke-width="2.3"/><path d="M74 56.5 L88 56.5" stroke="#fff" stroke-width="1.6" opacity=".8"/>`; };
+  const bg=SVG_FADE_IN(`<rect x="0" y="0" width="100" height="100" rx="8" fill="#f7cdc7"/>`,0.5,.4);
+  return svg(bg+FLOOR+TABLE(14,90,60)+items(false)+SVG_FADE_IN(`<g data-carrier="1.12">${TABLE(14,90,60,false).replace(/#e9b97e|#f2c993/g,B11_RED)+items(true)}</g>`,0.5,.4)+
+    /* the arrow sweeps round everything: the ball, cup, box and book, in a smooth oval round the table and back to the top (Axel, 16 Nov 2026) */
+    B11_ARROW(52,40,5,-1,1.0,[{path:'M0 0 A32 22 0 0 1 0 44 A32 22 0 0 1 0 0',t:1.5,dur:2.6}],12)); })();
+
+/* either = one or the other: the person points at one cup, then the other; each gets a red dashed outline. */
+const CUPS=[[54,62],[82,62]];
+const CUP_SCENE=FLOOR+TABLE(38,98,62)+CUPS.map(([x,y])=>MUG(x,y)).join('');
+const EITHER_C=svg(CUP_SCENE+`<g data-carrier="1.12">${CUPS.map(([x,y],i)=>DASH_BOX(x-12,y-26,27,28,0.6+0.7*i)).join('')}</g>`+
+  POINT_SEQ(18,CUPS.map(([x,y])=>[x-2,y-10]),[0.6,1.3])+
+  B11_ARROW(54,37,4,-1,1.6,[{to:[82,37],t:2.15,dur:0.4,hop:true}]));
+/* neither = not one and not the other: the same scene; the person points at each cup in turn and a red cross covers it
+   (the cross is allowed, Axel, 16 Nov 2026). */
+const XCROSS=(x,y,t)=>SVG_FADE_IN(`<path d="M${x-10} ${y-24} L${x+12} ${y} M${x+12} ${y-24} L${x-10} ${y}" stroke="#d64541" stroke-width="3.8" stroke-linecap="round"/>`,t,.25);
+/* The arrow points at the first cup and it is crossed out, then moves to the other, which is crossed out too (Axel, 16 Nov 2026). */
+const NEITHER_C=svg(CUP_SCENE+`<g data-carrier="1.12">${CUPS.map(([x,y],i)=>XCROSS(x+1,y,[1.1,1.85][i])).join('')}</g>`+
+  POINT_SEQ(18,CUPS.map(([x,y])=>[x-2,y-10]),[0.6,1.75])+
+  B11_ARROW(55,39,4,-1,0.6,[{to:[83,39],t:1.4,dur:0.38,hop:true}]));
+
+/* other (1) = different: the "same" scene, but beside the plain ball comes a different shape, in red. */
+const OTHER_1=svg(FLOOR+SHADOW(36,89,9)+BALL(36,78,10,NEUTRAL)+SHADOW(66,89,10)+DROP_IN(BLOCK(66,88,19),0.3));
+/* other (2) = remaining: two balls on the table; one is taken away and the one remaining turns red (as left 3). */
+const OTHER_2=svg(FLOOR+TABLE(22,78,62)+TAKEN(58,56,5,0.3)+TURN_RED(42,56,5,0.85));
+/* others (1) = different ones: two plain balls; three different shapes drop in beside them, in red. */
+const OTHERS_1=svg(FLOOR+[16,30].map(x=>SHADOW(x,89,6)+BALL(x,82,6,NEUTRAL)).join('')+
+  [50,66,82].map((x,i)=>SHADOW(x,89,7)+DROP_IN(BLOCK(x,88,12),0.3+0.25*i)).join('')+
+  B11_ARROW(66,80,6,-1,1.2,[{to:[50,80],t:1.75,dur:0.35},{to:[82,80],t:2.15,dur:0.6},{to:[66,80],t:2.8,dur:0.35}]));
+/* others (2) = remaining ones: four balls on the table; two are taken away and the two remaining turn red. */
+const OTHERS_2=svg(FLOOR+TABLE(14,86,62)+TAKEN(62,56,5,0.3)+TAKEN(74,56,5,0.65)+`<g data-carrier="1.2">${TURN_RED(26,56,5,1.15)+TURN_RED(38,56,5,1.15)}</g>`);
+
+const BATCH11_CARDS=[
+  {word:'some', set:[{def:'a few',svg:SOME_1,anim:2400,arrow:[55,56,5,1]},{def:'a little',svg:SOME_2,anim:1050,arrow:[69,84,4,1]}]},
+  {word:'any', set:[{def:'whichever',svg:ANY_1,anim:3350,arrow:[65,83,7.5,1]},{def:'some',svg:ANY_2,anim:1050,arrow:[69,84,4,1]}]},
+  {word:'each', set:[{def:'every single',svg:EACH_C,anim:4100,arrow:[44,83,5,1]}]},
+  {word:'every', set:[{def:'all of them',svg:EVERY_C,anim:3400,arrow:[44,83,5,1]}]},
+  {word:'everything', set:[{def:'all things',svg:EVERYTHING_C,anim:4150,arrow:[61,46,5,1]}]},
+  {word:'either', set:[{def:'one or the other',svg:EITHER_C,anim:2600,arrow:[54,37,4,-1]}]},
+  {word:'neither', set:[{def:'not one and not the other',svg:NEITHER_C,anim:2150,arrow:[55,39,4,-1]}]},
+  {word:'other', set:[{def:'different',svg:OTHER_1,anim:700,arrow:[66,72,8,1]},{def:'remaining',svg:OTHER_2,anim:1200,arrow:[42,56,5,1]}]},
+  {word:'others', set:[{def:'different ones',svg:OTHERS_1,anim:3200,arrow:[66,80,6,1]},{def:'remaining ones',svg:OTHERS_2,anim:1500,arrow:[32,56,5,1]}]},
+];
+
+/* ---- Batch 12: question words: how, what, when (2 cards), where, which, who (2 cards), whose, why, whether.
+   Definitions: Axel, 16 Nov 2026 (proposal approved; who 2 "which person", Axel's idea). Inside the PRON scope, after batch 11.
+   The unknown is a red dashed outline (Axel, 16 Nov 2026): no question marks (no-symbols rule). Where someone asks, the asker
+   stands on the left with a small speech bubble holding the dashed outline of what they ask about. ---- */
+const Q_RED='#d64541', Q_PALE='#f9dcd7';
+const QD=`fill="${Q_PALE}" stroke="${Q_RED}" stroke-width="2.2" stroke-dasharray="3.2 2.6" stroke-linejoin="round"`;
+/* draw a path in from start to end between t and t+dur (s); attrs: its stroke */
+let Q_N=0;
+const DRAW_IN=(d,t,dur,attrs)=>{ const id='qm'+(Q_N++);
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path d="${d}" fill="none" stroke="#fff" stroke-width="9" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0" begin="${t}s" dur="${dur}s" fill="freeze"/></path></mask>`+
+    `<path d="${d}" fill="none" ${attrs} mask="url(#${id})"/>`; };
+/* shows at t, then fades to `rest` (0 = gone) at t2 */
+const VISIT=(inner,t,t2,rest=.35)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${t}s"/><animate attributeName="opacity" values="1;${rest}" begin="${t2}s" dur="0.3s" fill="freeze"/>${inner}</g>`;
+/* a group moved like B11_ARROW (moves: [{to:[x,y],t,dur,hop}]) from (x0,y0) */
+const MOVE_G=(inner,x0,y0,moves)=>{ let px=x0, py=y0; const f=n=>+n.toFixed(1);
+  return `<g>${moves.map(m=>{ const dx=f(m.to[0]-px), dy=f(m.to[1]-py); px=m.to[0]; py=m.to[1];
+    return m.hop
+      ? `<animateTransform attributeName="transform" type="translate" values="0 0;${f(dx/2)} ${f(dy/2-7)};${dx} ${dy}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.3 0.6 0.6 1;0.4 0 0.7 0.4" begin="${m.t}s" dur="${m.dur}s" fill="freeze" additive="sum"/>`
+      : `<animateTransform attributeName="transform" type="translate" values="0 0;${dx} ${dy}" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1" begin="${m.t}s" dur="${m.dur}s" fill="freeze" additive="sum"/>`; }).join('')}${inner}</g>`; };
+
+/* the asker: the standard person on the left; the speech bubble above the head appears at t, and what is asked about (a small
+   dashed outline, centred on 18,9) at t2 */
+const ASKER_X=13;
+const ASKER=(inner,t=0.2,t2=0.5)=>FIG({x:ASKER_X})+SVG_FADE_IN(
+  `<path d="M15 16 L 20.5 25.5 L 24 16 Z" fill="#fffdf8" stroke="#5b4a3a" stroke-width="2" stroke-linejoin="round"/>`+
+  `<rect x="3" y="1" width="30" height="16" rx="7" fill="#fffdf8" stroke="#5b4a3a" stroke-width="2"/>`+
+  `<path d="M15.6 16 L 23.4 16" stroke="#fffdf8" stroke-width="3"/>`,t,.25)+SVG_FADE_IN(inner,t2,.3);
+/* small dashed outlines for the bubble */
+const QB_BALL=`<circle cx="18" cy="9" r="4.6" ${QD}/>`;
+const QB_THING=`<rect x="13.5" y="4.5" width="9" height="9" rx="2.5" ${QD}/>`;
+const QB_PERSON=`<circle cx="18" cy="5.2" r="2.6" ${QD} stroke-width="1.6"/><rect x="14.6" y="8.6" width="6.8" height="6.4" rx="2.6" ${QD} stroke-width="1.6"/>`;
+const QB_CUP=`<path d="M13.5 4.5 L14 13 Q17.5 14.5 21 13 L21.5 4.5 Z" ${QD} stroke-width="1.8"/><path d="M21.6 6.5 C24.5 6.5 24.5 10.5 21.2 10.5" fill="none" stroke="${Q_RED}" stroke-width="1.6" stroke-dasharray="2 1.6"/>`;
+const QB_WAY=`<path d="M9 13 C 12 3, 16 14, 19 6 S 25 4, 27 11" fill="none" stroke="${Q_RED}" stroke-width="2.2" stroke-dasharray="3 2.4" stroke-linecap="round"/>`;
+const QB_BLOB=`<path d="M12 9 C 11 4, 16 3, 18 5 C 20 2, 25 4, 24 8 C 27 10, 24 15, 20 13.5 C 17 16, 11 15, 12 9 Z" ${QD} stroke-width="1.8"/>`;
+/* a dashed person (the unknown person), standard size, feet on the floor */
+const Q_PERSON=x=>`<circle cx="${x}" cy="29" r="8" ${QD}/><rect x="${x-7}" y="38" width="14" height="26" rx="6" ${QD}/>`+
+  `<path d="M${x-3} 64 L${x-4} 86 M${x+3} 64 L${x+3} 86" fill="none" stroke="${Q_RED}" stroke-width="2.6" stroke-dasharray="3.2 2.6" stroke-linecap="round"/>`;
+/* a closed box, seen a little from above, on the floor between x 56 and 91 */
+const CLOSED_BOX=SHADOW(73,89,19)+`<g stroke="#5b4a3a" stroke-width="2.5" stroke-linejoin="round"><path d="M84 64 L91 57 L91 81 L84 88 Z" fill="#e2b57c"/><path d="M56 64 L63 57 L91 57 L84 64 Z" fill="#f7d7a8"/><path d="M56 64 L84 64 L84 88 L56 88 Z" fill="#f2c993"/></g>`;
+
+/* what = which thing: someone asks; the thing is not known: a dashed outline in the bubble and on the closed box. */
+const WHAT_C=svg(FLOOR+CLOSED_BOX+ASKER(QB_THING)+SVG_FADE_IN(`<g data-carrier="1.15"><rect x="62" y="68" width="16" height="16" rx="4" ${QD}/></g>`,0.9,.35));
+
+/* where = in what place: the asked-about ball (dashed) shows in one place after another: beside the table, under it, on it;
+   faint outlines stay where it has been. */
+const WHERE_C=svg(FLOOR+TABLE(40,76,62)+ASKER(QB_BALL)+
+  VISIT(`<circle cx="88" cy="82.5" r="5.5" ${QD}/>`,0.8,1.25)+VISIT(`<circle cx="58" cy="82.5" r="5.5" ${QD}/>`,1.3,1.75)+
+  SVG_FADE_IN(`<g data-carrier="1.2"><circle cx="58" cy="56" r="5.5" ${QD}/></g>`,1.8,.15));
+
+/* when (1) = at what time: the event (a plain ball) is known, its time is not: as the clock travels along the time line, a
+   dashed red mark tries one moment after another, the event below it; faint marks stay. */
+const WHEN_1=(()=>{ const T=1600, xs=[24,46,68], ts=[0.35,0.8,1.25];
+  const mark=x=>`<circle cx="${x}" cy="${TL_Y}" r="4.6" ${QD}/>`;
+  const ev=x=>SHADOW(x,89,5)+BALL(x,83,5,NEUTRAL)+`<line x1="${x}" y1="${TL_Y+6}" x2="${x}" y2="76" stroke="#b9a991" stroke-width="1.6" stroke-dasharray="2.5 3" stroke-linecap="round"/>`;
+  return svg(AN_CALM+TLINE+FLOOR+MOVING_CLOCK(T,10,68,(0.1*1000/T*100).toFixed(1),(1.25*1000/T*100).toFixed(1),2,8,true)+
+    xs.map((x,i)=>i<2?VISIT(mark(x),ts[i],ts[i+1]-.05)+VISIT(ev(x),ts[i],ts[i+1]-.05,.4):SVG_FADE_IN(`<g data-carrier="1.3">${mark(x)}</g>`+ev(x),ts[i],.15)).join('')+
+    /* the arrow jumps from event to event with the search (Axel, 18 Nov 2026) */
+    B11_ARROW(xs[0],83,5,1,ts[0],xs.slice(1).map((x,i)=>({to:[x,83],t:ts[i+1],dur:0.32,hop:true})),18)); })();
+/* when (2) = at the time that: the clock travels along; at one moment two things happen together: a plain ball and the red
+   ball land under the same moment (one drop line, forking to both). */
+/* (changed Axel, 18 Nov 2026): a person stands at "now"; the clock counts up from "now" to one time in the future and stops;
+   the event (red) is there, and the person points at it. */
+/* a pointing arm that lifts late: hangs until t0, points at (tx,ty) by t1 (s); for a person at x drawn by SMALL(x,s,...) */
+const POINT_LATE=(x,s,tx,ty,t0,t1)=>{ const ox=x*(1-s), oy=88*(1-s), ix=(tx-ox)/s, iy=(ty-oy)/s, sx=x+3, sy=44, f=n=>n.toFixed(1);
+  const A=Math.atan2(iy-sy,ix-sx)*180/Math.PI, d='M0 0 L14 0';
+  return `<g transform="translate(${sx} ${sy})"><g transform="rotate(${f(A)})"><animateTransform attributeName="transform" type="rotate" values="75;75;${f(A)}" keyTimes="0;${(t0/t1).toFixed(3)};1" calcMode="spline" keySplines="0 0 1 1;0.42 0 0.58 1" dur="${t1}s" begin="0s" fill="freeze"/>`+
+    `<path d="${d}" fill="none" stroke="#5b4a3a" stroke-width="6.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#cdbba5" stroke-width="3" stroke-linecap="round"/>`+
+    `<path d="M14 0 L20 0" fill="none" stroke="#5b4a3a" stroke-width="4" stroke-linecap="round"/><path d="M14 0 L20 0" fill="none" stroke="#cdbba5" stroke-width="1.6" stroke-linecap="round"/>`+
+    `<circle cx="14" cy="0" r="3" fill="#cdbba5" stroke="#5b4a3a" stroke-width="1.8"/></g></g>`; };
+const WHEN_2=(()=>{ const T=1700, n=20, x=72, s=.62;
+  let man=FIG({x:n}); man=man.split(`<path d="M${n+2} 43 L${n+6} 53 L${n+13} 58"`).join('<path data-old-arm="1" d=""');
+  return svg(AN_CALM+TLINE+FLOOR+NOW_AT(n)+SMALL(n,s,man+POINT_LATE(n,s,x,80,1.45,1.95))+CLOCK_MOVE(T,n,x,0.2,1.3)+EVENT(x,true,1.3,1.6)); })();
+
+/* who (1) = what person: someone asks; the person is not known: a dashed person outline in the bubble and standing there. */
+const WHO_1=svg(FLOOR+ASKER(QB_PERSON)+SVG_FADE_IN(SHADOW(70,89,9)+`<g data-carrier="1.1">${Q_PERSON(70)}</g>`,0.9,.35));
+/* a person in a group, three-quarter size, facing left; head at (x, 44), hand at (x-10, 65) */
+const GP=(x,h)=>SMALL(x,.75,FIG({x,face:'l',hair:h})+HAIR(x,h,'l'));
+/* who (2) = which person: three people; a dashed red outline moves from one to the next (as in "which"), the arrow with it. */
+const PEOPLE3=[42,60,78], HAIRS=['m','m','f'];
+const WHO_2=svg(FLOOR+ASKER(QB_PERSON)+PEOPLE3.map((x,i)=>GP(x,HAIRS[i])).join('')+
+  SVG_FADE_IN(MOVE_G(`<rect x="${PEOPLE3[0]-12.5}" y="33" width="23" height="58" rx="7" fill="none" stroke="${Q_RED}" stroke-width="2.6" stroke-dasharray="4 3"/>`,PEOPLE3[0],0,
+    HOPS(PEOPLE3.slice(1),0,1.4,0.5,0.35)),0.9,.25)+
+  B11_ARROW(PEOPLE3[0],44,6,1,0.9,HOPS(PEOPLE3.slice(1),44,1.4,0.5,0.35),12));
+
+/* which = what one: someone asks about a cup; a dashed red outline moves from cup to cup, the arrow with it. */
+const Q_CUPS=[45,63,81];
+const WHICH_C=svg(FLOOR+TABLE(32,95,62)+Q_CUPS.map(x=>MUG(x,62)).join('')+ASKER(QB_CUP)+
+  SVG_FADE_IN(MOVE_G(`<rect x="${Q_CUPS[0]-12}" y="36" width="27" height="28" rx="6" fill="none" stroke="${Q_RED}" stroke-width="2.6" stroke-dasharray="4 3"/>`,Q_CUPS[0],0,
+    HOPS(Q_CUPS.slice(1),0,1.4,0.5,0.35)),0.9,.25)+
+  B11_ARROW(Q_CUPS[0]-2,37,4,1,0.9,HOPS(Q_CUPS.slice(1).map(x=>x-2),37,1.4,0.5,0.35),12));
+
+/* whose = belonging to which person: a ball; a dashed red line arcs from it to one person after another; the owner is not
+   known, so all three lines stay; the arrow moves along the people. */
+const WHOSE_C=(()=>{ const P=[34,56,78], H=['m','m','f'];
+  const line=(x,t)=>DRAW_IN(`M15 75 Q ${(14+(x-14)*.3).toFixed(1)} ${(27-(x-36)*.55).toFixed(1)}, ${x-5} 38`,t,0.45,`stroke="${Q_RED}" stroke-width="2.4" stroke-dasharray="3.5 2.8" stroke-linecap="round"`);
+  return svg(FLOOR+SHADOW(14,89,6)+BALL(14,83,6,NEUTRAL)+P.map((x,i)=>GP(x,H[i])).join('')+
+    `<g data-carrier="1.05">${P.map((x,i)=>line(x,0.4+0.5*i)).join('')}</g>`+
+    /* a dashed ball in each person's hand once the line reaches them (Axel, 18 Nov 2026) */
+    P.map((x,i)=>SVG_FADE_IN(`<circle cx="${x-11.5}" cy="64.5" r="4.6" ${QD}/>`,0.85+0.5*i,.2)).join('')+
+    B11_ARROW(P[0]+1,45,6,-1,0.5,HOPS(P.slice(1).map(x=>x+1),45,1.0,0.5,0.35),12)); })();
+
+/* why = for what reason: the ball falls off the table; a dashed red arrow leads back from it to a dashed outline: the reason,
+   not known. */
+const WHY_C=(()=>{ const fall='M60 56 C 72 38, 82 58, 84 83';
+  return svg(FLOOR+TABLE(34,70,62)+ASKER(QB_BLOB)+SVG_FADE_IN(TRAIL(fall),1.0,.3)+SHADOW(84,89,5)+
+    `<g>${BALL(0,0,5)}<animateMotion path="${fall}" keyPoints="0;0;1" keyTimes="0;0.3;1" calcMode="linear" dur="1s" fill="freeze"/></g>`+
+    DRAW_IN('M79 75 C 76 50, 64 42, 57 49',1.2,0.4,`stroke="${Q_RED}" stroke-width="2.6" stroke-dasharray="3.5 2.8" stroke-linecap="round"`)+
+    SVG_FADE_IN(`<path d="M54.5 45 L 56 50.5 L 61 48.5" fill="none" stroke="${Q_RED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,1.55,.1)+
+    SVG_FADE_IN(`<g data-carrier="1.15"><path d="M42 52 C 40 45, 46 42, 49 45 C 52 41, 58 44, 56 49 C 59 52, 55 58, 50 56 C 46 59, 40 57, 42 52 Z" ${QD}/></g>`,1.6,.3)); })();
+
+/* how = in what way: a ball and the box it is to go into; the way between them is not known: a dashed red winding path. */
+const HOW_C=svg(FLOOR+BOX_BACK(4)+ASKER(QB_WAY)+SHADOW(30,89,6)+BALL(30,83,6,NEUTRAL)+
+  `<g data-carrier="1.08">${DRAW_IN('M34 76 C 38 46, 48 72, 54 52 S 66 36, 72 60',0.8,0.7,`stroke="${Q_RED}" stroke-width="2.8" stroke-dasharray="4 3" stroke-linecap="round"`)}</g>`+BOX_FRONT(4));
+
+/* whether = if or not: the ball waits where the road forks; both ways are drawn dashed red (it may go, or it may not); the
+   arrow moves from one way to the other. */
+const WHETHER_C=svg(OR_ROADS+SHADOW(36,77,6)+BALL(36,70,6,NEUTRAL)+
+  `<g data-carrier="1.05">${DRAW_IN('M44 68 L 84 49',0.3,0.5,`stroke="${Q_RED}" stroke-width="3" stroke-dasharray="4.5 3.5" stroke-linecap="round"`)+
+  DRAW_IN('M44 72 L 86 87',0.3,0.5,`stroke="${Q_RED}" stroke-width="3" stroke-dasharray="4.5 3.5" stroke-linecap="round"`)}</g>`+
+  B11_ARROW(68,56,3,1,0.9,[{to:[68,80],t:1.45,dur:0.38,hop:true}]));
+
+const BATCH12_CARDS=[
+  {word:'what', set:[{def:'which thing',svg:WHAT_C,anim:1300,arrow:[70,76,9,1]}]},
+  {word:'where', set:[{def:'in what place',svg:WHERE_C,anim:2050,arrow:[58,56,6,1]}]},
+  {word:'when', set:[{def:'at what time',svg:WHEN_1,anim:1700},{def:'at the time that',svg:WHEN_2,anim:2050,arrow:[72,83,5,1]}]},
+  {word:'who', set:[{def:'what person',svg:WHO_1,anim:1300,arrow:[70,29,8,1]},{def:'which person',svg:WHO_2,anim:2300}]},
+  {word:'which', set:[{def:'what one',svg:WHICH_C,anim:2300}]},
+  {word:'whose', set:[{def:'belonging to which person',svg:WHOSE_C,anim:2150}]},
+  {word:'why', set:[{def:'for what reason',svg:WHY_C,anim:1950,arrow:[49,50,8,1]}]},
+  {word:'how', set:[{def:'in what way',svg:HOW_C,anim:1550,arrow:[54,52,3,1]}]},
+  {word:'whether', set:[{def:'if or not',svg:WHETHER_C,anim:1900}]},
+];
+
+/* ---- Batch 13: joining words: because, so (2 cards), very, if, unless, but (2 cards), than, as (3 cards), also, otherwise.
+   Definitions proposed 18 Nov 2026; Axel's review the same day: because, if, unless and but use the rain scene (the rain red
+   as well as the cloud in "because"); as (2) a single bar on the time line; as (3) "equally" added (two people of the same
+   height); also: a ball thrown to one person, and to another as well. Inside the PRON scope, after batch 12. ---- */
+const R13_RED='#e8655f', R13_DRED='#d64541', R13_INK='#5b4a3a';
+/* the house the rain sends people into: a wide open doorway (x 62 to 88, top 46) */
+/* the house the rain sends people into: a wide open doorway (x 62 to 88, top 50). Drawn in two layers, so people inside are
+   behind the doorframe (Axel, 18 Nov 2026): HOUSE13 (the shadow and the dark inside) before them, HOUSE13_F (wall and roof) after. */
+const HOUSE13=`<ellipse cx="75" cy="89" rx="23" ry="2.5" fill="#e2d6c1"/><rect x="61" y="49" width="28" height="40" fill="#7a5c40"/>`;
+const HOUSE13_F=`<path d="M54 88 L54 44 L96 44 L96 88 L88 88 L88 50 L62 50 L62 88 Z" fill="#f2c993" stroke="${R13_INK}" stroke-width="2.5" stroke-linejoin="round"/>`+
+  `<path d="M50 44 L75 22 L100 44 Z" fill="#e9b97e" stroke="${R13_INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+const DOOR_X=75, PS=.58; // the person in the doorway stands at x 75; rain-scene people are 0.58 size
+/* a cloud at (cx,cy): kind 'red' (the meaning), 'plain' or 'dash' (not real yet) */
+const CLOUD13=(cx,cy,kind)=>{ const st=kind==='dash'?QD:kind==='red'?`fill="${R13_RED}" stroke="${R13_INK}" stroke-width="2.4" stroke-linejoin="round"`:`fill="#dfe5ea" stroke="${R13_INK}" stroke-width="2.4" stroke-linejoin="round"`;
+  return `<path d="M${cx-16} ${cy+7} C ${cx-23} ${cy+7}, ${cx-22} ${cy-4}, ${cx-14} ${cy-3} C ${cx-13} ${cy-12}, ${cx-1} ${cy-13}, ${cx+1} ${cy-6} C ${cx+6} ${cy-12}, ${cx+17} ${cy-9}, ${cx+15} ${cy-1} C ${cx+22} ${cy}, ${cx+21} ${cy+8}, ${cx+14} ${cy+7} Z" ${st}/>`; };
+/* rain under the cloud: short drops that fall three times from t (s), then rest where they are */
+const RAIN13=(cx,cy,kind,t)=>{ const col=kind==='plain'?'#7f9db3':R13_DRED, dash=kind==='dash'?' stroke-dasharray="2.4 1.8"':'';
+  return [[-11,0],[-4,5],[3,1],[10,5],[-8,13],[0,16],[7,12],[13,17],[-13,19]].map(([dx,dy],i)=>{ const x=cx+dx, y=cy+12+dy, b=(t+i*.06).toFixed(2);
+    return `<g opacity="0"><animate attributeName="opacity" values="0;1;1" keyTimes="0;0.3;1" begin="${b}s" dur="0.45s" repeatCount="3" fill="freeze"/>`+
+      `<animateTransform attributeName="transform" type="translate" values="0 -7;0 0" begin="${b}s" dur="0.45s" repeatCount="3" fill="freeze"/>`+
+      `<line x1="${x}" y1="${y}" x2="${x-1.5}" y2="${y+5}" stroke="${col}" stroke-width="2.4" stroke-linecap="round"${dash}/></g>`; }).join(''); };
+const SKY=(kind,t,cx=26,cy=17)=>SVG_FADE_IN(CLOUD13(cx,cy,kind),t,.35)+RAIN13(cx,cy,kind,t+.3);
+/* a person in the rain scene, 0.58 size, standing at x */
+const RP=(x,o={})=>SMALL(x,PS,FIG({x,...o})+(o.hair?HAIR(x,o.hair,o.face):''));
+/* a person who walks from x0 into the doorway between t and t+dur (s), then stands there */
+const WALK_IN13=(x0,t,dur,o={},to=DOOR_X)=>{ const dx=to-x0;
+  return `<g><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" begin="${t}s" dur="${dur}s" fill="freeze"/>`+
+    `<g><set attributeName="opacity" to="0" begin="${t}s"/><set attributeName="opacity" to="1" begin="${(t+dur).toFixed(2)}s"/>${RP(x0,o)}</g>`+
+    `<g opacity="0"><set attributeName="opacity" to="1" begin="${t}s"/><set attributeName="opacity" to="0" begin="${(t+dur).toFixed(2)}s"/>${RP(x0,{...o,walk:true,stride:[t,dur]})}</g></g>`; };
+/* a ball bounced beside a person at x: three bounces from t, then it rests on the floor */
+const BOUNCE13=(x,t,red=false)=>`<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -16;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" begin="${t}s" dur="0.5s" repeatCount="3" fill="freeze"/>${BALL(x,84.5,3.5,red?undefined:NEUTRAL)}</g>`+SHADOW(x,89,3.5);
+const HEAD_Y=+(88-59*PS).toFixed(1); // head centre of a rain-scene person
+
+/* because = for the reason that: the rain (cloud and rain both red: the reason) starts; then the person goes indoors. */
+const BECAUSE_C=svg(FLOOR+HOUSE13+`<g data-carrier="1.1">${SKY('red',0.1)}</g>`+WALK_IN13(26,1.1,1.0)+HOUSE13_F);
+/* so (2) = and that is why: the same scene; the rain is plain, and the person going indoors (the result) is red. */
+const SO_2=svg(FLOOR+HOUSE13+SKY('plain',0.1)+`<g data-carrier="1.15">${WALK_IN13(26,1.1,1.0,{red:true})}</g>`+HOUSE13_F);
+
+/* very = to a great degree: a thermometer (no numbers) fills almost to the top in red. */
+const VERY_C=(()=>{ const top=16, bot=70, full=22;
+  return svg(FLOOR+SHADOW(50,89,10)+`<rect x="43" y="${top-6}" width="14" height="${bot-top+12}" rx="7" fill="#fffdf8" stroke="${R13_INK}" stroke-width="2.5"/>`+
+    [24,34,44,54,64].map(y=>`<line x1="57" y1="${y}" x2="62" y2="${y}" stroke="#b9a991" stroke-width="2" stroke-linecap="round"/>`).join('')+
+    `<g data-carrier="1.08"><rect x="47" y="${full}" width="6" height="${bot-full+4}" rx="3" fill="${R13_RED}"><animate attributeName="y" values="${bot};${full}" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.5 1" begin="0.2s" dur="1.3s" fill="freeze"/><animate attributeName="height" values="4;${bot-full+4}" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.5 1" begin="0.2s" dur="1.3s" fill="freeze"/></rect>`+
+    `<circle cx="50" cy="${bot+9}" r="9.5" fill="${R13_RED}" stroke="${R13_INK}" stroke-width="2.5"/></g>`+
+    `<rect x="47" y="${bot-2}" width="6" height="6" fill="${R13_RED}"/>`); })();
+
+/* if = on condition that: the person waits outside. The rain that may come is dashed red (not real yet: the condition);
+   then a dashed path and a dashed person show where they would go: indoors. */
+const IF_C=svg(FLOOR+HOUSE13+RP(26)+`<g data-carrier="1.1">${SKY('dash',0.2)}</g>`+
+  DRAW_IN(`M34 80 Q 50 78.5, ${DOOR_X-9} 80`,1.5,0.5,`stroke="${Q_RED}" stroke-width="2.4" stroke-dasharray="3.5 2.8" stroke-linecap="round"`)+
+  SVG_FADE_IN(`<path d="M${DOOR_X-12} 76 L ${DOOR_X-8} 80 L ${DOOR_X-12} 84" fill="none" stroke="${Q_RED}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,1.95,.1)+
+  SVG_FADE_IN(SMALL(DOOR_X,PS,Q_PERSON(DOOR_X)),2.0,.3)+HOUSE13_F);
+/* unless = except if (changed Axel, 18 Nov 2026): the person is indoors and wants to go outside: a dashed path leads out of the
+   doorway to a dashed person by the ball (what they mean to do); it pulses. Only after the voice has said "except if" does the
+   one thing that would stop it come: the rain, dashed red, with the arrow (data-defword 1, shown just after "if"). */
+const UNLESS_C=(()=>{ const cx=24, cy=17, drops=[[-11,0],[-4,5],[3,1],[10,5],[-8,13],[0,16],[7,12],[13,17],[-13,19]];
+  const rain=drops.map(([dx,dy],i)=>{ const x=cx+dx, y=cy+12+dy;
+    return `<line class="u13d" style="animation-delay:${(.5+i*.06).toFixed(2)}s" x1="${x}" y1="${y}" x2="${x-1.5}" y2="${y+5}" stroke="${R13_DRED}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.4 1.8"/>`; }).join('');
+  const sky=`<g class="u13" data-defword="1"><g data-carrier="1.1">${CLOUD13(cx,cy,'dash')}${rain}</g><g data-live="1">${ARROW_TO('u13a',cx+2,41,4,1)}</g></g>`+
+    `<style>.u13{opacity:0;transition:opacity .35s ease .45s}.u13.go{opacity:1}.u13.go .u13d{animation:u13fall .45s linear 3 backwards}`+
+    `@keyframes u13fall{from{transform:translate(0,-7px);opacity:0}30%{opacity:1}to{transform:translate(0,0)}}`+
+    `@media (prefers-reduced-motion: reduce){.u13{opacity:1;transition:none}.u13 .u13d{animation:none}}</style>`;
+  return svg(FLOOR+HOUSE13+RP(DOOR_X)+HOUSE13_F+SHADOW(11,89,4)+BALL(11,84.5,4,NEUTRAL)+
+    DRAW_IN(`M${DOOR_X-9} 80 Q 50 78.5, 32 80`,0.2,0.6,`stroke="${Q_RED}" stroke-width="2.4" stroke-dasharray="3.5 2.8" stroke-linecap="round"`)+
+    SVG_FADE_IN(`<path d="M35 76 L 31 80 L 35 84" fill="none" stroke="${Q_RED}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,0.75,.1)+
+    SVG_FADE_IN(`<g data-carrier="1.1">${SMALL(22,PS,Q_PERSON(22))}</g>`,0.8,.3)+sky); })();
+
+/* but (1) = even so (Axel, 18 Nov 2026; was "and yet"): it rains, and yet the person stays outside and goes on playing (red: the unexpected part). */
+const BUT_1=svg(FLOOR+HOUSE13+SKY('plain',0.1,24)+`<g data-carrier="1.12">${RP(22,{red:true})}</g>`+BOUNCE13(36,1.0)+HOUSE13_F);
+/* but (2) = except: it rains; two people go indoors, one after the other; the third stays outside (red). */
+const BUT_2=svg(FLOOR+HOUSE13+SKY('plain',0.1,30)+`<g data-carrier="1.12">${RP(14,{red:true,hair:'f'})}</g>`+
+  WALK_IN13(38,0.9,0.9,{hair:'m'},81)+WALK_IN13(26,1.5,1.1,{hair:'m'},69)+HOUSE13_F);
+
+/* than = compared with: two people of different heights; a red line is drawn from the top of the smaller one's head across
+   to the taller one, and a red bar shows how much taller. */
+const THAN_C=(()=>{ const sA=.64, sB=.9, xa=30, xb=66, ya=+(88-67*sA).toFixed(1), yb=+(88-67*sB).toFixed(1);
+  return svg(FLOOR+SMALL(xa,sA,FIG({x:xa}))+SMALL(xb,sB,FIG({x:xb,face:'l'}))+
+    `<g data-carrier="1.06">${DRAW_IN(`M${xa-6} ${ya} L 86 ${ya}`,0.3,0.7,`stroke="${R13_DRED}" stroke-width="2.6" stroke-dasharray="4 3" stroke-linecap="round"`)}`+
+    SVG_FADE_IN(`<path d="M86 ${ya} L 86 ${yb}" stroke="${R13_DRED}" stroke-width="3.2" stroke-linecap="round"/><path d="M82 ${yb} L 90 ${yb}" stroke="${R13_DRED}" stroke-width="2.6" stroke-linecap="round"/>`,1.05,.3)+`</g>`); })();
+
+/* as (1) = in the way that: one person lifts an arm; then the second (red) does the same. */
+const ARM_UP=(x,red,t0,t1)=>{ let man=FIG({x,red}); man=man.split(`<path d="M${x+2} 43 L${x+6} 53 L${x+13} 58"`).join('<path data-old-arm="1" d=""');
+  return man+POINT_LATE(x,1,x+30,18,t0,t1); };
+const AS_1=svg(FLOOR+ARM_UP(18,false,0.2,0.8)+`<g data-carrier="1.1">${ARM_UP(56,true,1.2,1.8)}</g>`);
+/* as (2) = while: one red bar grows on the time line, with the clock, while a person walks along under it at the same pace. */
+const AS_2=(()=>{ const T=1900, x0=24, x1=72, t0=0.2, t1=1.7, s=.62;
+  const bar=`<rect x="${x0}" y="${TL_Y-3.5}" width="0" height="7" rx="3.5" fill="${R13_RED}" stroke="${R13_INK}" stroke-width="2"><animate attributeName="width" values="0;${x1-x0}" begin="${t0}s" dur="${t1-t0}s" fill="freeze"/></rect>`;
+  const walker=`<g><animateTransform attributeName="transform" type="translate" values="0 0;${x1-x0} 0" begin="${t0}s" dur="${t1-t0}s" fill="freeze"/>`+
+    `<g><set attributeName="opacity" to="0" begin="${t1}s"/>${SMALL(x0,s,FIG({x:x0,walk:true,stride:[t0,t1-t0]}))}</g><g opacity="0"><set attributeName="opacity" to="1" begin="${t1}s"/>${SMALL(x0,s,FIG({x:x0}))}</g></g>`;
+  return svg(AN_CALM+TLINE+FLOOR+`<g data-carrier="1.1">${bar}</g>`+walker+CLOCK_MOVE(T,x0,x1,t0,t1,true)); })();
+/* as (3) = equally: two people of the same height; a red line is drawn across the tops of both heads. */
+const AS_3=(()=>{ const s=.8, y=+(88-67*s).toFixed(1);
+  return svg(FLOOR+SMALL(30,s,FIG({x:30}))+SMALL(68,s,FIG({x:68,face:'l'}))+
+    `<g data-carrier="1.06">${DRAW_IN(`M14 ${y} L 86 ${y}`,0.3,0.8,`stroke="${R13_DRED}" stroke-width="2.6" stroke-dasharray="4 3" stroke-linecap="round"`)}</g>`); })();
+
+/* also = as well (Axel, 18 Nov 2026; was "in addition"): a ball is thrown to one person; then a second ball (red) is thrown to another person as well; she
+   turns red as she catches it (Axel, 18 Nov 2026). */
+const ALSO_C=(()=>{ const thr=SMALL(14,.75,FIG({x:14})), p1='M25 64 C 30 40, 38 40, 42 62', p2='M25 64 C 38 22, 64 24, 74 62';
+  const fly=(p,t,dur,red)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/><g>${BALL(0,0,4,red?undefined:NEUTRAL)}<animateMotion path="${p}" begin="${t}s" dur="${dur}s" fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="0.3 0 0.7 1"/></g></g>`;
+  return svg(FLOOR+thr+GP(52,'m')+GP(84,'f')+`<g data-carrier="1.12">${SVG_FADE_IN(SMALL(84,.75,FIG({x:84,face:'l',hair:'f',red:true})+HAIR(84,'f','l')),2.1,.25)}</g>`+fly(p1,0.2,0.7,false)+`<g data-carrier="1.2">${fly(p2,1.2,0.9,true)}</g>`); })();
+
+/* otherwise = if not, then: the "or" (2) scene (the roadblock), as Axel's wording for "or" (2). */
+const OR2_CARD=BATCH4_CARDS.find(c=>c.word==='or').set[1];
+
+const BATCH13_CARDS=[
+  {word:'because', set:[{def:'for the reason that',svg:BECAUSE_C,anim:2200,arrow:[28,41,4,1]}]},
+  {word:'so', set:[{def:'very',svg:VERY_C,anim:1600,arrow:[50,23,4,1]},{def:'and that is why',svg:SO_2,anim:2200,arrow:[DOOR_X,HEAD_Y,5,1]}]},
+  {word:'very', set:[{def:'to a great degree',svg:VERY_C,anim:1600,arrow:[50,23,4,1]}]},
+  {word:'if', set:[{def:'on condition that',svg:IF_C,anim:2350,arrow:[28,41,4,1]}]},
+  {word:'unless', set:[{def:'except if',svg:UNLESS_C,anim:1200}]},
+  {word:'but', set:[{def:'even so',svg:BUT_1,anim:2600,arrow:[22,HEAD_Y,5,1]},{def:'except',svg:BUT_2,anim:2700,arrow:[14,HEAD_Y,5,1]}]},
+  {word:'than', set:[{def:'compared with',svg:THAN_C,anim:1400,arrow:[50,+(88-67*.64).toFixed(1),2,-1]}]},
+  {word:'as', set:[{def:'in the way that',svg:AS_1,anim:1900,arrow:[67,37,3,1]},{def:'while',svg:AS_2,anim:1800,arrow:[48,TL_Y,3.5,-1]},{def:'equally',svg:AS_3,anim:1200,arrow:[50,+(88-67*.8).toFixed(1),2,1]}]},
+  {word:'also', set:[{def:'as well',svg:ALSO_C,anim:2400,arrow:[74,62,4,-1]}]},
+  {word:'otherwise', set:[{...OR2_CARD}]},
+];
+
+/* ---- Batch 14: time words: again, ever, just (2 cards), last (2 cards), until, while, yet (2 cards).
+   Definitions: proposal of 18 Nov 2026, approved by Axel the same day with his changes: just (2) "a moment ago", yet (2) "but" (changed to "however" by Axel, 2 Dec 2026).
+   Inside the PRON scope, after batch 13. Time-line cards use the travelling clock; events are balls on the floor under their
+   moment, the red one the meaning. ---- */
+const B14_RED='#e8655f', B14_INK='#5b4a3a';
+/* a ball that waits at its place and then travels along path p (which starts there) between s and s+dur (s) */
+const B14_ROLL=(p,s,dur,r,red)=>{ const T=s+dur, k=(s/T).toFixed(3);
+  return `<g>${BALL(0,0,r,red?undefined:NEUTRAL)}<animateMotion path="${p}" keyPoints="0;0;1" keyTimes="0;${k};1" calcMode="linear" dur="${T.toFixed(2)}s" begin="0s" fill="freeze"/></g>`; };
+/* a red bar on the time line between xa and xb, drawn dashed (not a real stretch: "ever") or solid */
+const B14_DASHBAR=(xa,xb,t,dur)=>`<rect x="${xa}" y="${TL_Y-3.5}" width="0" height="7" rx="3.5" fill="${Q_PALE}" stroke="${Q_RED}" stroke-width="2" stroke-dasharray="3.5 2.6"><animate attributeName="width" values="0;${xb-xa}" begin="${t}s" dur="${dur}s" fill="freeze"/></rect>`;
+
+/* again = one more time: the clock travels along; an event (a plain ball) happens; later the same event happens again (red). */
+const AGAIN_C=(()=>{ const T=1900;
+  return svg(AN_CALM+TLINE+FLOOR+CLOCK_MOVE(T,10,80,0.1,1.6,true)+EVENT(28,false,0.1+1.5*(28-10)/70)+`<g data-carrier="1.2">${EVENT(66,true,0.1+1.5*(66-10)/70)}</g>`); })();
+
+/* ever = at any time: a dashed red bar grows along the whole time line with the clock (as "always", but dashed: any moment
+   at all, not every moment); then the arrow sweeps back and forth along it. */
+const EVER_C=(()=>{ const T=1900;
+  return svg(AN_CALM+TLINE+FLOOR+NOW_AT(NOW_X)+NOW_PERSON(NOW_X)+`<g data-carrier="1.08">${B14_DASHBAR(5,89,0.1,1.6)}</g>`+CLOCK_MOVE(T,10,86,0.1,1.7,true)+
+    B11_ARROW(26,TL_Y,3.5,-1,1.85,[{to:[74,TL_Y],t:2.4,dur:0.7},{to:[26,TL_Y],t:3.15,dur:0.7}],18)); })();
+
+/* just (1) = only: balls on the table are taken away, one after another, until one is left; it turns red. */
+const JUST_1=(()=>{ const xs=[25,35,45,55,65,75], keep=2; let n=0;
+  return svg(FLOOR+TABLE(14,90,62)+xs.map((x,i)=>i===keep?`<g data-carrier="1.2">${TURN_RED(x,56,5,1.35)}</g>`:TAKEN(x,56,5,0.25+0.2*(n++))).join('')); })();
+/* just (2) = a moment ago: the clock travels to "now", where the person is; the red event happens a moment before it gets there. */
+const JUST_2=(()=>{ const T=1700, xe=NOW_X-15;
+  return svg(AN_CALM+TLINE+FLOOR+NOW_AT(NOW_X)+NOW_PERSON(NOW_X)+CLOCK_MOVE(T,10,NOW_X,0.1,1.4)+`<g data-carrier="1.2">${EVENT(xe,true,0.1+1.3*(xe-10)/(NOW_X-10))}</g>`); })();
+
+/* last (1) = after all the others: balls in a row roll into the box one after another; the last one in is red, on top. */
+const LAST_1=(()=>{ const xs=[38,28,18,8], ends=[78,75,72,62];
+  const roll=(x,i)=>B14_ROLL(`M${x} 83 C ${x} 48, 64 38, 66 ${ends[i]}`,0.2+0.42*i,0.55,4.5,i===3);
+  return svg(FLOOR+BOX_BACK(0)+xs.slice(0,3).map(roll).join('')+`<g data-carrier="1.2">${roll(8,3)}</g>`+BOX_FRONT(0)); })();
+/* last (2) = the one before this: three equal stretches on the time line; the clock travels to "now"; the stretch it is in
+   ("this") is outlined; the one just before it turns red. */
+const LAST_2=(()=>{ const T=2100, nx=66, S=[[8,30],[32,54],[56,78]];
+  const box=([a,b],t,fill)=>SVG_FADE_IN(`<rect x="${a}" y="${TL_Y-5}" width="${b-a}" height="10" rx="5" fill="${fill}" stroke="${B14_INK}" stroke-width="2.2"/>`,t,.3);
+  return svg(AN_CALM+TLINE+FLOOR+NOW_PERSON(nx)+CLOCK_MOVE(T,10,nx,0.1,1.2)+box(S[0],0.25,'#f3ecdf')+box(S[1],0.6,'#f3ecdf')+box(S[2],1.0,'#e9dcc6')+
+    `<g data-carrier="1.15">${box(S[1],1.5,B14_RED)}</g>`+NOW_AT(nx)); })();
+
+/* until = up to the time that: the event that is waited for (a plain ball) is ahead; a red bar grows from "now" with the
+   clock and stops at its moment. */
+const UNTIL_C=(()=>{ const T=1900, xe=82;
+  return svg(AN_CALM+TLINE+FLOOR+EVENT(xe,false,0.15)+`<g data-carrier="1.1">${BAR_GROW_AT(NOW_X,xe,0.5,1.1)}</g>`+NOW_AT(NOW_X)+NOW_PERSON(NOW_X)+CLOCK_MOVE(T,NOW_X,xe,0.5,1.6)); })();
+
+/* yet (1) = up to now: a red bar grows from the start of the time line to "now"; the expected event ahead has not happened: a
+   dashed outline. */
+const YET_1=(()=>{ const T=1800, xe=80;
+  return svg(AN_CALM+TLINE+FLOOR+`<g data-carrier="1.1">${BAR_GROW_AT(8,NOW_X,0.1,1.3)}</g>`+NOW_AT(NOW_X)+NOW_PERSON(NOW_X)+CLOCK_MOVE(T,10,NOW_X,0.1,1.4)+
+    SVG_FADE_IN(`<line x1="${xe}" y1="${TL_Y+5}" x2="${xe}" y2="76" stroke="#b9a991" stroke-width="1.6" stroke-dasharray="2.5 3" stroke-linecap="round"/><circle cx="${xe}" cy="83" r="5" ${QD}/>`,1.5,.3)); })();
+
+const AS2_CARD=BATCH13_CARDS.find(c=>c.word==='as').set[1], BUT1_CARD=BATCH13_CARDS.find(c=>c.word==='but').set[0];
+const BATCH14_CARDS=[
+  {word:'again', set:[{def:'one more time',svg:AGAIN_C,anim:1750,arrow:[66,83,5,1]}]},
+  {word:'ever', set:[{def:'at any time',svg:EVER_C,anim:3900}]},
+  {word:'just', set:[{def:'only',svg:JUST_1,anim:1700,arrow:[45,56,5,1]},{def:'a moment ago',svg:JUST_2,anim:1550,arrow:[NOW_X-15,83,5,-1]}]},
+  {word:'last', set:[{def:'after all the others',svg:LAST_1,anim:1950,arrow:[66,62,4.5,1]},{def:'the one before this',svg:LAST_2,anim:2000,arrow:[43,TL_Y,4,-1]}]},
+  {word:'until', set:[{def:'up to the time that',svg:UNTIL_C,anim:1800,arrow:[70,TL_Y,3.5,-1]}]},
+  {word:'while', set:[{...AS2_CARD,def:'during the time that'}]},
+  {word:'yet', set:[{def:'up to now',svg:YET_1,anim:1850,arrow:[30,TL_Y,3.5,-1]},{...BUT1_CARD,def:'however'}]},
+];
+
+/* ---- Batch 15: no and not: no (2 cards), not, nor, without; how full: almost, full, too (2 cards).
+   Definitions proposed 2 Dec 2026 and approved by Axel the same day, with one change: in "full" the box turns red once it
+   is filled. Inside the PRON scope, after batch 14. ---- */
+const B15_RED='#e8655f', B15_DRED='#d64541', B15_INK='#5b4a3a';
+/* a cross; colour: red (the meaning) or ink (said before) */
+const B15_X=(x,y,s,t,col=B15_DRED)=>SVG_FADE_IN(`<path d="M${x-s} ${y-s} L${x+s} ${y+s} M${x+s} ${y-s} L${x-s} ${y+s}" stroke="${col}" stroke-width="3.8" stroke-linecap="round"/>`,t,.25);
+/* a speech bubble over a three-quarter-size person standing at px: the box centred on cx, the tail down to the head */
+const B15_BUBBLE=(cx,px,t,inner,t2)=>SVG_FADE_IN(
+  `<path d="M${cx-4} 29 L ${px} 35 L ${cx+4} 29 Z" fill="#fffdf8" stroke="${B15_INK}" stroke-width="2" stroke-linejoin="round"/>`+
+  `<rect x="${cx-14}" y="13" width="28" height="16" rx="7" fill="#fffdf8" stroke="${B15_INK}" stroke-width="2"/>`+
+  `<path d="M${cx-3.2} 29 L ${cx+3.2} 29" stroke="#fffdf8" stroke-width="3"/>`,t,.25)+SVG_FADE_IN(inner,t2,.3);
+
+/* no (1) = not any: three plain balls in the box are lifted out one by one; then the empty inside is outlined in red. */
+const NO_1=svg(FLOOR+BOX_BACK(0)+[[60,62],[70,62],[80,62]].map(([x,y],i)=>TAKEN(x,y,5.5,0.3+0.35*i)).join('')+BOX_FRONT(0)+
+  `<g data-carrier="1.1">${SVG_FADE_IN(`<path d="M47.5 65 L53.8 59.5 L91.5 59.5 L85.2 65 Z" fill="${Q_PALE}" fill-opacity=".55" stroke="${B15_DRED}" stroke-width="3" stroke-linejoin="round"/>`,1.55,.3)}</g>`);
+
+/* no (2) = the opposite of yes: one person asks, a ball in the speech bubble (do you want it?); the other raises an arm,
+   the open palm (red) facing the first person, as if saying "stop, no", and answers with a red cross in a speech bubble (both, Axel, 2 Dec 2026). */
+const B15_STOP=(()=>{ const x=78, arm=`M${x+2} 43 L${x+6} 53 L${x+13} 58`;
+  const limb=d=>`<path d="${d}" fill="none" stroke="${B15_INK}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#cdbba5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const body=PERSON(x).replace(`<ellipse cx="${x+2}" cy="85" rx="11" ry="2.4" fill="#e2d6c1"/>`,'').split(`d="${arm}"`).join('d=""');
+  const down=VISIT(limb(arm),0,1.0,0);
+  const up=SVG_FADE_IN(limb(`M${x+2} 43 L${x+11} 42 L${x+15} 33`)+`<g data-carrier="1.15"><rect x="${x+12.5}" y="16" width="8" height="17" rx="4" fill="${B15_RED}" stroke="${B15_INK}" stroke-width="2.2"/>`+
+    `<path d="M${x+13.5} 28 L${x+10.5} 25.5" stroke="${B15_INK}" stroke-width="5" stroke-linecap="round"/><path d="M${x+13.5} 28 L${x+10.5} 25.5" stroke="${B15_RED}" stroke-width="2" stroke-linecap="round"/></g>`,1.0,.25);
+  return SMALL(x,.75,SHADOW(x-2,89,9)+MIRROR(x,body+down+up)); })();
+const NO_2=svg(FLOOR+SMALL(22,.75,FIG({x:22}))+B15_STOP+B15_BUBBLE(24,22,0.2,BALL(24,21,4.5,NEUTRAL),0.45)+
+  `<g data-carrier="1.12">${B15_BUBBLE(76,78,1.0,'',9)}${B15_X(76,21,4.6,1.3)}</g>`);
+
+/* not = in no way: a dashed outline of a ball on the table (where a ball might be); a red cross covers it. */
+const NOT_C=svg(FLOOR+TABLE(24,76,62)+SVG_FADE_IN(`<circle cx="50" cy="53" r="8" fill="none" stroke="#8a7a68" stroke-width="2.4" stroke-dasharray="3.5 2.8"/>`,0.2,.3)+
+  `<g data-carrier="1.12">${B15_X(50,53,9,0.8)}</g>`);
+
+/* nor = and not: the either / neither cups; the person points at the first cup, which gets a plain cross (already "not"),
+   then at the second, which gets the red cross (the "and not"). */
+const NOR_C=svg(CUP_SCENE+XCROSS(55,62,1.1).replace(/#d64541/g,B15_INK)+`<g data-carrier="1.12">${XCROSS(83,62,1.85)}</g>`+
+  POINT_SEQ(18,CUPS.map(([x,y])=>[x-2,y-10]),[0.6,1.75]));
+
+/* without = not having (Axel, 2 Dec 2026): two cups on the table, one with a handle and one without; a red dotted outline
+   shows where the missing handle would be. */
+const B15_HANDLE=(cx,by)=>`M${cx+7} ${by-15} C${cx+14} ${by-15} ${cx+14} ${by-5} ${cx+6} ${by-5}`;
+const B15_CUP=(cx,by)=>`<path d="M${cx-8} ${by-19} L${cx-7} ${by-2} Q${cx} ${by+1} ${cx+7} ${by-2} L${cx+8} ${by-19} Z" fill="#9fb6c9" stroke="${B15_INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
+const WITHOUT_C=svg(FLOOR+`<g transform="translate(-18 -17.6) scale(1.2)">`+TABLE(18,82,62)+MUG(34,62)+B15_CUP(64,62)+
+  `<g data-carrier="1.15">${SVG_FADE_IN(`<path d="${B15_HANDLE(64,62)}" fill="none" stroke="${B15_DRED}" stroke-width="2.6" stroke-dasharray="1.2 2.8" stroke-linecap="round"/>`,0.6,.3)}</g></g>`);
+
+/* almost = nearly: a red dashed ball outline waits on the top step from the start (Axel, 2 Dec 2026); the ball goes up the
+   steps and stops one step short of it. */
+const ALMOST_PATH='M12 79 L 42 51 L 57 51';
+const ALMOST_C=svg(FLOOR+STEPS+`<circle cx="78" cy="37" r="9" ${QD}/>`+TRAIL(ALMOST_PATH)+MBALL(9));
+
+/* full = holding as much as it can: six plain balls drop into the box one after another until it is filled to the rim;
+   then the box turns red (Axel, 2 Dec 2026). */
+const FULL_C=(()=>{ const bs=[[57,63],[68,63],[79,63],[61,57],[72,57],[83,57]];
+  return svg(FLOOR+BOX_BACK(0)+bs.map(([x,y],i)=>DROP_IN(BALL(x,y,5.5,NEUTRAL),0.15+0.25*i)).join('')+BOX_FRONT(0)+
+    `<g data-carrier="1.06">${SVG_FADE_IN(`<path d="M86 66 L93 58 L93 80 L86 88 Z" fill="${B15_DRED}" stroke="${B15_INK}" stroke-width="2.5" stroke-linejoin="round"/>`+
+      `<path d="M46 66 L86 66 L86 88 L46 88 Z" fill="${B15_RED}" stroke="${B15_INK}" stroke-width="2.5" stroke-linejoin="round"/>`,1.85,.35)}</g>`); })();
+
+/* too (1) = also: the "also" picture (a ball to one person, and a red ball to another as well). */
+const ALSO_CARD=BATCH13_CARDS.find(c=>c.word==='also').set[0];
+
+/* too (2) = more than enough (Axel, 2 Dec 2026): balls drop into the box one after another until it is full; two more drop
+   on top and fall out onto the floor (red, Axel, 2 Dec 2026); then the balls in the box turn red (too full), and the arrow sweeps over them. */
+const TOO_2=(()=>{ const bs=[[57,63],[68,63],[79,63],[61,57],[72,57],[83,57]];
+  const spill=(p,t)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/><g>${BALL(0,0,5.5)}<animateMotion path="${p}" keyPoints="0;0.45;0.45;1" keyTimes="0;0.35;0.5;1" calcMode="linear" begin="${t}s" dur="1.2s" fill="freeze"/></g></g>`;
+  return svg(FLOOR+SVG_FADE_IN(SHADOW(37,89,5),2.6,.2)+SVG_FADE_IN(SHADOW(25,89,5),2.95,.2)+BOX_BACK(0)+bs.map(([x,y],i)=>DROP_IN(BALL(x,y,5.5,NEUTRAL),0.15+0.22*i)).join('')+
+    `<g data-carrier="1.1">${bs.map(([x,y])=>SVG_FADE_IN(BALL(x,y,5.5),2.75,.3)).join('')}</g>`+BOX_FRONT(0)+
+    spill('M66 6 L 66 50 C 56 47, 47 52, 42 64 L 37 83',1.5)+spill('M74 6 L 74 50 C 60 44, 42 48, 32 66 L 25 83',1.85)+
+    B11_ARROW(57,57,5.5,1,3.1,[{to:[83,57],t:3.6,dur:0.7},{to:[70,57],t:4.35,dur:0.45}],14)); })();
+
+const BATCH15_CARDS=[
+  {word:'no', set:[{def:'not any',svg:NO_1,anim:1900,arrow:[70,62,3,1]},{def:'the opposite of yes',svg:NO_2,anim:1300,arrow:[65.6,40.4,6.5,-1]}]},
+  {word:'not', set:[{def:'in no way',svg:NOT_C,anim:1150,arrow:[50,53,10,1]}]},
+  {word:'nor', set:[{def:'and not',svg:NOR_C,anim:2150,arrow:[83,39,4,-1]}]},
+  {word:'without', set:[{def:'not having',svg:WITHOUT_C,anim:950,arrow:[72,44.8,5,1]}]},
+  {word:'almost', set:[{def:'nearly',svg:ALMOST_C,move:{path:ALMOST_PATH,r:9},arrow:[57,51,9,-1]}]},
+  {word:'full', set:[{def:'holding as much as it can',svg:FULL_C,anim:2250,arrow:[66,77,11,1]}]},
+  {word:'too', set:[{...ALSO_CARD,def:'also'},{def:'more than enough',svg:TOO_2,anim:4850}]},
+];
+
+/* ---- Batch 16: number words and "different": one, two, another (2 cards), else (2 cards), such (2 cards).
+   Definitions proposed 2 Dec 2026 and approved by Axel the same day, adding else (2) "otherwise" and such (2) "so".
+   Inside the PRON scope, after batch 15. ---- */
+const B16_JUST1=BATCH14_CARDS.find(c=>c.word==='just').set[0];
+const B16_OTHER1=BATCH11_CARDS.find(c=>c.word==='other').set[0];
+const B16_SO1=BATCH13_CARDS.find(c=>c.word==='so').set[0];
+
+/* two = a pair of: a red ball drops onto the empty table, then a second one beside it; the arrow hops from one to the other. */
+const TWO_C=svg(FLOOR+TABLE(18,82,62)+DROP_IN(BALL(40,56,6),0.2)+DROP_IN(BALL(60,56,6),0.65)+
+  B11_ARROW(40,56,6,1,1.15,[{to:[60,56],t:1.65,dur:0.4,hop:true}],14));
+
+/* another (1) = one more: two plain balls on the table; one more drops in beside them, red. */
+const ANOTHER_1=svg(FLOOR+TABLE(18,82,62)+BALL(32,56,6,NEUTRAL)+BALL(46,56,6,NEUTRAL)+DROP_IN(BALL(64,56,6),0.4));
+
+/* else (1) = different: two plain people stand together; a different person (red, with a ponytail) walks in and joins them. */
+const ELSE_1=(()=>{ const x=74, she=SMALL(x,.75,FIG({x,face:'l',hair:'f',red:true})+HAIR(x,'f','l')), walk=SMALL(x,.75,FIG({x,face:'l',hair:'f',red:true,walk:true,stride:[0.2,0.9]})+HAIR(x,'f','l'));
+  return svg(FLOOR+GP(26,'m')+GP(48,'m')+`<g data-carrier="1.1"><animateTransform attributeName="transform" type="translate" values="30 0;0 0" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" begin="0.2s" dur="0.9s" fill="freeze"/>`+
+    `<g><set attributeName="opacity" to="0" begin="0s"/><set attributeName="opacity" to="1" begin="1.1s"/>${she}</g>`+
+    `<g><set attributeName="opacity" to="0" begin="1.1s"/>${walk}</g></g>`); })();
+
+/* such (1) = of that kind: one plain block stands on the left; three more blocks of the same kind drop in beside it, red;
+   the arrow sweeps over them. */
+const SUCH_1=svg(FLOOR+SHADOW(18,89,8)+BLOCK(18,88,14,NEUTRAL)+[44,62,80].map((x,i)=>SVG_FADE_IN(SHADOW(x,89,8),0.7+0.3*i,.1)+DROP_IN(BLOCK(x,88,14),0.4+0.3*i)).join('')+
+  B11_ARROW(44,80,7,1,1.6,[{to:[80,80],t:2.1,dur:0.7},{to:[62,80],t:2.85,dur:0.4}],14));
+
+const BATCH16_CARDS=[
+  {word:'one', set:[{...B16_JUST1,def:'a single'}]},
+  {word:'two', set:[{def:'a pair of',svg:TWO_C,anim:2100}]},
+  {word:'another', set:[{def:'one more',svg:ANOTHER_1,anim:800,arrow:[64,56,6,1]},{...B16_OTHER1,def:'a different'}]},
+  {word:'else', set:[{def:'different',svg:ELSE_1,anim:1150,arrow:[74,44,6,1]},{...OR2_CARD,def:'otherwise'}]},
+  {word:'such', set:[{def:'of that kind',svg:SUCH_1,anim:3300},{...B16_SO1,def:'so'}]},
+];
+
+/* ---- Batch 17: anyhow, anyway, even (2 cards), may (2 cards), maybe, should, sure.
+   Definitions proposed 3 Dec 2026 and approved by Axel the same day, with the easier wordings: anyway "all the same",
+   maybe "it could be that", should "would be right to"; even (2) "flat and level" included; anyhow "carelessly" left out.
+   No question marks: the "not sure" is the red dashed outline (QD). Inside the PRON scope, after batch 16. ---- */
+const B17_RED='#e8655f', B17_DRED='#d64541', B17_INK='#5b4a3a';
+
+/* The forked path (Axel, 6 Dec 2026): a small person stands where the path splits in two, as in "should". Used for anyhow,
+   anyway, even (1), may (1) and (2), maybe, sure and should. The upper branch is the way taken. */
+const FK_STEM='M24 84 L 46 74', FK_UP='M46 74 C 58 68, 70 56, 90 50', FK_DOWN='M46 74 C 60 78, 74 84, 90 84', FK_ROUTE=FK_STEM+' '+FK_UP.replace('M46 74 ','');
+const FK_ROAD=d=>`<path d="${d}" fill="none" stroke="${B17_INK}" stroke-width="11" stroke-linecap="round"/>`, FK_TOP=d=>`<path d="${d}" fill="none" stroke="#ece3d3" stroke-width="6.5" stroke-linecap="round"/>`;
+/* a tree behind the paths, so they read as a road (Axel, 6 Dec 2026) */
+const FK_TREE=`<g transform="translate(41 71) scale(0.72) translate(-38 -71)">`+SHADOW(38,71,6)+`<rect x="36" y="55" width="4.5" height="16" rx="2" fill="#a77b52" stroke="${B17_INK}" stroke-width="2"/>`+
+  `<path d="M38 34 C 46 34, 50 40, 49 46 C 52 51, 47 58, 40 57 C 36 60, 28 58, 28 52 C 23 48, 27 40, 32 40 C 32 36, 35 34, 38 34 Z" fill="#a9c99a" stroke="${B17_INK}" stroke-width="2.2" stroke-linejoin="round"/>`+`</g>`;
+const FK_ROADS=FLOOR+FK_TREE+FK_ROAD(FK_STEM)+FK_ROAD(FK_UP)+FK_ROAD(FK_DOWN)+FK_TOP(FK_STEM)+FK_TOP(FK_UP)+FK_TOP(FK_DOWN);
+const FK_PERSON=SMALL(16,.6,FIG({x:16}));
+const FK_RED=(d,t,dur)=>DRAW_IN(d,t,dur,`stroke="${B17_RED}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"`);
+const FK_DASH=`fill="none" stroke="${B17_DRED}" stroke-width="3.4" stroke-dasharray="0.1 6" stroke-linecap="round"`;
+const FK_ARROW=[80,54,4,-1], FK_ARROW_HOP=[88,50.5,3.5,-1];
+
+/* the barrier (as in may 2): a post beside the upper branch and a striped arm across it; the arm turns from angle a0 to a1
+   (0 = down, across the path; -80 = up) from t (s) */
+const FK_PX=57, FK_PY=55;
+const FK_BARRIER=(a0,a1,t)=>SHADOW(FK_PX+1,66,3.5)+`<rect x="${FK_PX-2.5}" y="${FK_PY-3}" width="5" height="${66-FK_PY+3}" rx="2.5" fill="#c9b79c" stroke="${B17_INK}" stroke-width="2"/>`+
+  `<g transform="translate(${FK_PX} ${FK_PY})"><g transform="rotate(${a0})"><animateTransform attributeName="transform" type="rotate" values="${a0};${a1}" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" begin="${t}s" dur="0.65s" fill="freeze"/>`+
+  `<rect x="0" y="-2.5" width="21" height="5" rx="2.5" fill="#fffdf8" stroke="${B17_INK}" stroke-width="1.8"/>`+[5,13].map(x=>`<rect x="${x}" y="-1.5" width="3.5" height="3" fill="#8a7a68"/>`).join('')+
+  `</g></g><circle cx="${FK_PX}" cy="${FK_PY}" r="2.4" fill="#8a7a68" stroke="${B17_INK}" stroke-width="1.4"/>`;
+
+/* anyhow / anyway = in any case / all the same: the barrier comes down and blocks the upper branch; the red way is drawn
+   along the path, up over the barrier, and on to the end: the barrier is overcome. */
+const FK_HOP=(top,x0,x1)=>{ const y=x=>(74-(x-46)*0.53).toFixed(1); return `M24 84 L 46 74 L ${x0} ${y(x0)} C ${x0} ${top}, ${x1} ${top}, ${x1} ${y(x1)} L 90 50`; };
+const ANYHOW_C=svg(FK_ROADS+FK_BARRIER(-80,0,0.2)+`<g data-carrier="1.08">${FK_RED(FK_HOP(30,50,80),1.05,1.3)}</g>`+FK_PERSON);
+
+/* even (1) = surprisingly: the barrier comes down on the upper branch; a plain dashed line runs along the free lower branch,
+   the way you would expect, then fades; yet the red way goes over the barrier to the end. */
+const EVEN_1=svg(FK_ROADS+FK_BARRIER(-80,0,0.2)+
+  `<g><animate attributeName="opacity" values="1;0" begin="1.75s" dur="0.4s" fill="freeze"/>${DRAW_IN(FK_STEM+' '+FK_DOWN.replace('M46 74 ',''),1.0,0.7,`stroke="#8a7a68" stroke-width="3" stroke-dasharray="3.4 2.8" stroke-linecap="round"`)}</g>`+
+  `<g data-carrier="1.08">${FK_RED(FK_HOP(30,50,80),2.05,1.3)}</g>`+FK_PERSON);
+
+/* may (1) / maybe = might / it could be that: a red dashed line along the upper branch fades in and out: this way may be
+   taken, or may not. It rests visible. */
+const MAY_1=svg(FK_ROADS+`<g data-carrier="1.08"><g opacity="0"><animate attributeName="opacity" values="0;1;0.2;1;0.2;1" keyTimes="0;0.2;0.4;0.6;0.8;1" begin="0.2s" dur="2.2s" fill="freeze"/>`+
+  `<path d="${FK_ROUTE}" ${FK_DASH}/></g></g>`+FK_PERSON);
+
+/* sure = certain: the lower branch is crossed out (ink cross); the red dashed line on the upper branch appears, then the
+   solid red way draws in over it and stays. */
+const SURE_C=svg(FK_ROADS+B15_X(70,80.5,4.5,0.2,B17_INK)+`<g opacity="0"><animate attributeName="opacity" values="0;1" begin="0.6s" dur="0.3s" fill="freeze"/>`+
+  `<animate attributeName="opacity" values="1;0" begin="1.9s" dur="0.3s" fill="freeze"/><path d="${FK_ROUTE}" ${FK_DASH}/></g>`+
+  `<g data-carrier="1.08">${FK_RED(FK_ROUTE,1.1,0.9)}</g>`+FK_PERSON);
+
+/* may (2) = is allowed to: a barrier arm lies across the upper branch; it lifts, and the red way is drawn through. */
+const MAY_2=svg(FK_ROADS+`<g data-carrier="1.08">${FK_RED(FK_ROUTE,1.05,1.0)}</g>`+FK_BARRIER(0,-80,0.3)+FK_PERSON);
+
+/* should = would be right to: the same forked path; the upper branch (the right way) turns red from the fork to its end;
+   the other stays plain. */
+const SHOULD_C=svg(FK_ROADS+`<g data-carrier="1.08">${FK_RED(FK_UP,0.4,0.9)}</g>`+FK_PERSON);
+
+/* even (2) = flat and level: a bumpy slab smooths out flat; then its flat top turns red. */
+const EVEN_2=(()=>{ const bump='M14 88 L14 62 C 18 57, 22 57, 26 62 C 30 67, 34 67, 38 62 C 42 57, 46 57, 50 62 C 54 67, 58 67, 62 62 C 66 57, 70 57, 74 62 C 78 67, 82 67, 86 62 L86 88 Z',
+  flat='M14 88 L14 62 C 18 62, 22 62, 26 62 C 30 62, 34 62, 38 62 C 42 62, 46 62, 50 62 C 54 62, 58 62, 62 62 C 66 62, 70 62, 74 62 C 78 62, 82 62, 86 62 L86 88 Z';
+  return svg(FLOOR+SHADOW(50,89,36)+`<path d="${bump}" fill="#f2c993" stroke="${B17_INK}" stroke-width="2.5" stroke-linejoin="round">`+
+    `<animate attributeName="d" values="${bump};${flat}" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" begin="0.3s" dur="1s" fill="freeze"/></path>`+
+    `<g data-carrier="1.06">${SVG_FADE_IN(`<rect x="12.5" y="58.5" width="75" height="7" rx="3.5" fill="${B17_RED}" stroke="${B17_INK}" stroke-width="2.2"/>`,1.4,.3)}</g>`); })();
+
+const BATCH17_CARDS=[
+  {word:'anyhow', set:[{def:'in any case',svg:ANYHOW_C,anim:2400,arrow:FK_ARROW_HOP}]},
+  {word:'anyway', set:[{def:'all the same',svg:ANYHOW_C,anim:2400,arrow:FK_ARROW_HOP}]},
+  {word:'even', set:[{def:'surprisingly',svg:EVEN_1,anim:3400,arrow:FK_ARROW_HOP},{def:'flat and level',svg:EVEN_2,anim:1750,arrow:[50,62,4,1]}]},
+  {word:'may', set:[{def:'might',svg:MAY_1,anim:2450,arrow:FK_ARROW},{def:'is allowed to',svg:MAY_2,anim:2100,arrow:FK_ARROW}]},
+  {word:'maybe', set:[{def:'it could be that',svg:MAY_1,anim:2450,arrow:FK_ARROW}]},
+  {word:'should', set:[{def:'would be right to',svg:SHOULD_C,anim:1350,arrow:FK_ARROW}]},
+  {word:'sure', set:[{def:'certain',svg:SURE_C,anim:2050,arrow:FK_ARROW}]},
+];
+
+/* ---- Batch 18: put family (put, puts, putting), take family (take, takes, taking, took: 2 cards each), leave family
+   (leave, leaves, leaving). Definitions approved by Axel, 6 Dec 2026: put "place" (one card: the past "put" not shown);
+   take (1) "get hold of", (2) "carry"; leave "go away from". A person puts the ball on the table or takes it off (not a close-up
+   hand). Built like the do family (batch 5): base = one person; -s form = the far scene; -ing = moves along the time bar;
+   past = PAST_ACT. The person doing it is red, as in "do". Inside the PRON scope, after batch 17. ---- */
+
+/* A person who leans forward and reaches for the table (Axel, 6 Dec 2026): the legs stay; the upper body leans forward about
+   the hips and the arm stretches to the ball's place on the table. mode 'put': the ball, held in the hand, is set down there;
+   mode 'take': the ball, lying there, is picked up and held. The ball only ever moves with the hand. dur: the whole action
+   (lean, hold, straighten); the -ing forms use a slower one (slow motion). x: where the person stands; table x+25 to x+25+tw, so the held ball starts clear of it (Axel, 6 Dec 2026). */
+const f2=n=>+n.toFixed(2);
+const B18_SP='0.42 0 0.58 1;0 0 1 1;0.42 0 0.58 1', B18_KT='0;0.38;0.62;1';
+const REACH=({x,mode,begin=0.1,dur=1.1,red=true,tw=44,noTable=false})=>{ const th=34, rad=th*Math.PI/180, px=x, py=62, f=n=>+n.toFixed(2);
+  const loc=([wx,wy])=>{ const dx=wx-px, dy=wy-py; return [px+dx*Math.cos(rad)+dy*Math.sin(rad), py-dx*Math.sin(rad)+dy*Math.cos(rad)]; };
+  const B=[x+31,56], Bl=loc(B), H=[Bl[0]-2,Bl[1]-1], S=[x+2,43], l1=10.8, l2=8.6;
+  const D0=Math.hypot(H[0]-S[0],H[1]-S[1]), D=Math.min(D0,l1+l2-.01), ux=(H[0]-S[0])/D0, uy=(H[1]-S[1])/D0;
+  const a=(l1*l1-l2*l2+D*D)/(2*D), h=Math.sqrt(Math.max(0,l1*l1-a*a)), mx=S[0]+ux*a, my=S[1]+uy*a;
+  const E=[mx-uy*h, my+ux*h], Hc=[S[0]+ux*D, S[1]+uy*D];
+  const d0=`M${S[0]} ${S[1]} L${x+6} 53 L${x+13} 58`, d1=`M${S[0]} ${S[1]} L${f(E[0])} ${f(E[1])} L${f(Hc[0])} ${f(Hc[1])}`;
+  const an=`values="${d0};${d1};${d1};${d0}" keyTimes="${B18_KT}" calcMode="spline" keySplines="${B18_SP}" begin="${begin}s" dur="${dur}s" fill="freeze"`;
+  const limb=(c,w)=>`<path d="${d0}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="d" ${an}/></path>`;
+  const arm=limb('#5b4a3a',6.5)+limb('#cdbba5',3);
+  let full=PERSON(x).replace(`<ellipse cx="${x+2}" cy="85" rx="11" ry="2.4" fill="#e2d6c1"/>`,'');
+  const i=full.indexOf(`<rect x="${x-7}" y="38"`), legs=full.slice(0,i);
+  let upper=full.slice(i).split(`<path d="M${x+2} 43 L${x+6} 53 L${x+13} 58"`).join('<path d=""');
+  if(red) upper=RED_BODY(upper);
+  const rest=[x+15,59], held=[f(Hc[0]+2),f(Hc[1]+1)], tMid=f(begin+dur*0.5);
+  const handBall=mode==='put'
+    ? `<g transform="translate(${rest[0]} ${rest[1]})"><animateTransform attributeName="transform" type="translate" values="${rest.join(' ')};${held.join(' ')};${held.join(' ')};${held.join(' ')}" keyTimes="${B18_KT}" calcMode="spline" keySplines="${B18_SP}" begin="${begin}s" dur="${dur}s" fill="freeze"/><set attributeName="opacity" to="0" begin="${tMid}s" fill="freeze"/>${BALL(0,0,5,NEUTRAL)}</g>`
+    : `<g opacity="0" transform="translate(${held.join(' ')})"><set attributeName="opacity" to="1" begin="${tMid}s" fill="freeze"/><animateTransform attributeName="transform" type="translate" values="${held.join(' ')};${held.join(' ')};${held.join(' ')};${rest.join(' ')}" keyTimes="${B18_KT}" calcMode="spline" keySplines="${B18_SP}" begin="${begin}s" dur="${dur}s" fill="freeze"/>${BALL(0,0,5,NEUTRAL)}</g>`;
+  const tableBall=mode==='put'
+    ? `<g opacity="0"><set attributeName="opacity" to="1" begin="${tMid}s" fill="freeze"/>${BALL(B[0],B[1],5,NEUTRAL)}</g>`
+    : `<g>${BALL(B[0],B[1],5,NEUTRAL)}<set attributeName="opacity" to="0" begin="${tMid}s" fill="freeze"/></g>`;
+  const lean=`<animateTransform attributeName="transform" type="rotate" values="0 ${px} ${py};${th} ${px} ${py};${th} ${px} ${py};0 ${px} ${py}" keyTimes="${B18_KT}" calcMode="spline" keySplines="${B18_SP}" begin="${begin}s" dur="${dur}s" fill="freeze"/>`;
+  return SHADOW(x+2,89,9)+(noTable?'':TABLE(x+25,x+25+tw,62))+tableBall+legs+`<g>${lean}${upper}${arm}${handBall}</g>`; };
+const PUT_ACT=o=>REACH({...o,mode:'put'}), TAKE_ACT=o=>REACH({...o,mode:'take'});
+
+/* take (2) = carry (Axel, 6 Dec 2026): two tables, the two places. The ball starts on the first table (on the left): the person,
+   facing it, picks it up; turns round; walks to the second table with the ball in the hand; and puts it down there.
+   a: where the person picks it up; b: where they put it down. Each step is shown only in its own time (VIS). */
+const VIS=(t0,t1,inner)=>`<g${t0>0?' opacity="0"':''}>${t0>0?`<set attributeName="opacity" to="1" begin="${t0}s" fill="freeze"/>`:''}${t1!=null?`<set attributeName="opacity" to="0" begin="${t1}s" fill="freeze"/>`:''}${inner}</g>`;
+const CARRY_ACT=({a,b,begin=0.1,red=true,dur=1.1})=>{ const tw=30, t1=f2(begin+dur), t2=f2(t1+0.15), w=0.9, t3=f2(t2+w), t4=f2(t3+0.1);
+  return TABLE(a-25-tw,a-25,62)+TABLE(b+25,b+25+tw,62)+
+    VIS(0,t1,MIRROR(a,REACH({x:a,mode:'take',begin,dur,red,noTable:true})))+
+    VIS(t1,t2,FIG({x:a,red})+BALL(...HAND5(a),5,NEUTRAL))+
+    VIS(t2,t4,WALK_IN({x:b,dist:b-a,begin:t2,red,dur:w,extra:BALL(...HAND5(b),5,NEUTRAL)}))+
+    VIS(t4,null,REACH({x:b,mode:'put',begin:t4,dur,red,noTable:true})); };
+
+/* -ing forms (Axel, 6 Dec 2026): as round 91's CONT2 (going, coming, being, having): the dominant arrow arrives at the person at the
+   start of the time bar (0.5 s), then the person moves along with the growing bar and the clock, and the arrow goes with them.
+   CONT3 also takes a still start copy (inner0), so an action (put, take) plays only in the moving person, in slow motion. */
+const CONT3=(id,inner0,inner,extra='',x0=26,x1=84,head=[0,51.4,5])=>{ const T=2300, a=PC(0.5,T);
+  const bar=AN(id+'b',T,'transform:scaleX(1)',`0%{transform:scaleX(0)}${a}%{transform:scaleX(0)}100%{transform:scaleX(1)}`,
+    `<rect x="${x0}" y="31" width="${x1+6-x0}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
+    .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;animation-timing-function:linear;');
+  const mv=AN(id+'m',T,`transform:translateX(${x1-x0}px)`,`0%{transform:translateX(0)}${a}%{transform:translateX(0)}100%{transform:translateX(${x1-x0}px)}`,
+    inner(x0)+LIVE_ARROW(x0+head[0],head[1],head[2],-1,0.02)).replace('ease-in-out','linear');
+  return svg(AN_CALM+TIMELINE_CLOCKS([{x:x0,kind:'past',h:2},{x:56,kind:'now',h:4}])+bar+MOVING_CLOCK(T,x0,x1+6,a,100,2,20,true)+FLOOR+extra+FAINT(inner0(x0))+mv); };
+const ING18={anim:2300,early:true,defAt:0};
+/* doing (batch 5) moves to the same pattern */
+SETC(BATCH5_CARDS,'doing',0,{def:'carrying out',...ING18,svg:CONT3('dng3',x=>SMALL(x,.62,ACTION({x,begin:99,dist:0})),x=>SMALL(x,.62,ACTION({x,begin:0.6,dist:0,ballDur:1.4})),'',24,62)});
+
+const PUT_ONE=svg(FLOOR+FIT(PUT_ACT({x:30}),5,102));
+const PUTS=FAR_SCENE(PUT_ACT({x:62,begin:1.0}),62,70);
+const PUTTING=CONT3('ptg',x=>SMALL(x,.62,PUT_ACT({x,begin:99})),x=>SMALL(x,.62,PUT_ACT({x,begin:0.6,dur:1.6})),'',24,50);
+
+const TAKE_ONE=svg(FLOOR+FIT(TAKE_ACT({x:30}),5,102));
+const CARRY_ONE=svg(FLOOR+FIT(CARRY_ACT({a:56,b:86}),0,142));
+const TAKES_1=FAR_SCENE(TAKE_ACT({x:62,begin:1.0}),62,70);
+const TAKES_2=FAR_SCENE(CARRY_ACT({a:104,b:122,begin:1.0}),104,70);
+const TAKING_1=CONT3('tkg1',x=>SMALL(x,.62,TAKE_ACT({x,begin:99})),x=>SMALL(x,.62,TAKE_ACT({x,begin:0.6,dur:1.6})),'',24,50);
+const B18_CARRIED=(x,mv)=>SMALL(x,.62,FIG({x,red:true,walk:true,stride:mv?[0.5,1.8]:null})+BALL(...HAND5(x),5,NEUTRAL));
+const TAKING_2=CONT3('tkg2',x=>B18_CARRIED(x),x=>B18_CARRIED(x,true),SMALL(30,.62,TABLE(-14,16,62))+SMALL(66,.62,TABLE(82,112,62)),30,66);
+const TOOK_1=PAST_ACT((x,red)=>TAKE_ACT({x,begin:0.1,red}));
+const TOOK_2=PAST_ACT((x,red)=>CARRY_ACT({a:x,b:x+18,begin:0.1,red}),{from:3.6,to:4.6,a:40});
+
+/* leave = go away from (Axel, 6 Dec 2026): a person (red) inside a house, seen through its window, walks out past the side of
+   the house and away. The house has a window, no door (Axel). Window centre at d; wt: top of the walls, pk: top of the roof.
+   B18_IN: the inside (drawn first); B18_WALL: the front wall with the window hole, and the roof (drawn after the person). */
+const B18_IN=(d,wt=44)=>`<ellipse cx="${d}" cy="89" rx="23" ry="2.5" fill="#e2d6c1"/><rect x="${d-20}" y="${wt}" width="40" height="${88-wt}" fill="#f6ecd9"/>`;
+const B18_WALL=(d,wt=44,pk=22)=>{ const wy=wt+5, wh=27;
+  return `<path d="M${d-21} 88 L${d-21} ${wt} L${d+21} ${wt} L${d+21} 88 Z M${d-11} ${wy} L${d-11} ${wy+wh} L${d+11} ${wy+wh} L${d+11} ${wy} Z" fill="#f2c993" fill-rule="evenodd" stroke="${B17_INK}" stroke-width="2.5" stroke-linejoin="round"/>`+
+    `<rect x="${d-11}" y="${wy}" width="22" height="${wh}" fill="none" stroke="#a77b52" stroke-width="2.2"/>`+
+    `<path d="M${d-25} ${wt} L${d} ${pk} L${d+25} ${wt} Z" fill="#e9b97e" stroke="${B17_INK}" stroke-width="2.5" stroke-linejoin="round"/>`; };
+const B18_WALKER=({x,dist,begin,dur,red=true,o={}})=>`<g data-carrier="1.1"><animateTransform attributeName="transform" type="translate" values="0 0;${dist} 0" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" begin="${begin}s" dur="${dur}s" fill="freeze"/>`+
+  `<g>${RP(x,{red})}<set attributeName="opacity" to="0" begin="${begin}s"/><set attributeName="opacity" to="1" begin="${f2(begin+dur)}s"/></g>`+
+  `<g opacity="0"><set attributeName="opacity" to="1" begin="${begin}s"/><set attributeName="opacity" to="0" begin="${f2(begin+dur)}s"/>${RP(x,{red,walk:true,stride:[begin,dur]})}</g></g>`;
+const LEAVE_ACT=({d=25,dist=58,begin=0.4,dur=1.5,red=true})=>B18_IN(d)+B18_WALKER({x:d,dist,begin,dur,red})+B18_WALL(d);
+const LEAVE_ONE=svg(FLOOR+LEAVE_ACT({d:25,dist:58}));
+/* leaves: the third-person scene; the house and the person leaving are far away on the right. */
+const LEAVES=(()=>{ const d=84, dist=40;
+  return THIRD_SCENE({lasso:false,pulseAt:3000,target:[d+dist,46],box:[d-25,30,d+dist+12,76],named:AT(d,74,1,LEAVE_ACT({d,dist,begin:1.1}))}); })();
+/* leaving: on the time line, as taking; the house has a low roof so it stays under the time line, and the front wall is drawn
+   over the person (CONT draws its extra first, so the parts are put together here). */
+const LEAVING=(()=>{ const x0=26, x1=80, wt=48, pk=42, T=2300, a=PC(0.5,T);
+  const bar=AN('lvgb',T,'transform:scaleX(1)',`0%{transform:scaleX(0)}${a}%{transform:scaleX(0)}100%{transform:scaleX(1)}`,
+    `<rect x="${x0}" y="31" width="${x1+6-x0}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
+    .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;animation-timing-function:linear;');
+  const mv=AN('lvgm',T,`transform:translateX(${x1-x0}px)`,`0%{transform:translateX(0)}${a}%{transform:translateX(0)}100%{transform:translateX(${x1-x0}px)}`,
+    RP(x0,{red:true,walk:true,stride:[0.5,1.8]})+LIVE_ARROW(x0,HEAD_Y,4.6,-1,0.02)).replace('ease-in-out','linear');
+  return svg(AN_CALM+TIMELINE_CLOCKS([{x:x0,kind:'past',h:2},{x:56,kind:'now',h:4}])+bar+MOVING_CLOCK(T,x0,x1+6,a,100,2,20,true)+FLOOR+
+    B18_IN(x0,wt)+FAINT(RP(x0,{red:true}))+mv+B18_WALL(x0,wt,pk)); })();
+
+const BATCH18_CARDS=[
+  {word:'put', set:[{def:'place',svg:PUT_ONE,anim:1250}]},
+  {word:'puts', set:[{def:'places',svg:PUTS,anim:2700}]},
+  {word:'putting', set:[{def:'placing',svg:PUTTING,...ING18}]},
+  {word:'take', set:[{def:'get hold of',svg:TAKE_ONE,anim:1250},{def:'carry',svg:CARRY_ONE,anim:3550}]},
+  {word:'takes', set:[{def:'gets hold of',svg:TAKES_1,anim:2700},{def:'carries',svg:TAKES_2,anim:4500}]},
+  {word:'taking', set:[{def:'getting hold of',svg:TAKING_1,...ING18},{def:'carrying',svg:TAKING_2,...ING18}]},
+  {word:'took', set:[{def:'got hold of',svg:TOOK_1,anim:3500,defAt:3500},{def:'carried',svg:TOOK_2,anim:5200,defAt:5200}]},
+  {word:'leave', set:[{def:'go away from',svg:LEAVE_ONE,anim:2000}]},
+  {word:'leaves', set:[{def:'goes away from',svg:LEAVES,anim:2700}]},
+  {word:'leaving', set:[{def:'going away from',svg:LEAVING,...ING18}]},
+];
+
+/* ---- Batch 19: run family (run, runs, running, ran) and stand family (stand, stands, standing, stood).
+   Definitions as proposed 6 Dec 2026 (run "move fast on foot", stand "be upright"); Axel asked for the drawings on 6 Dec 2026.
+   Built like the put/take/leave families (batch 18): base = one red person; -s = the third-person scene; -ing = CONT3 (the arrow
+   arrives at the start of the time bar, then follows the person); past = PAST_ACT. Inside the PRON scope, after batch 18. ---- */
+
+/* A running person at x, facing right (6 Dec 2026; four frames a stride, Axel 6 Dec 2026). The stride goes
+   'a' (in the air, near leg forward) -> 'c1' (the near foot on the ground under the body, the far leg swinging through, the arms
+   passing the body) -> 'b' (in the air, far leg forward) -> 'c2' (the far foot on the ground, the near leg swinging through).
+   The arms swing against the legs and turn about the shoulder: on the back-swing the elbow pokes out behind the back, the forearm
+   bent down and forward; on the front-swing the elbow is in front and the hand comes up. The near arm and leg are drawn over the
+   body, the far ones behind it. The upper body leans forward 12 degrees about the hips. */
+const B19_LIMB=(d,f)=>`<path d="${d}" fill="none" stroke="#5b4a3a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${f}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+const B19_RUNNER=(x,pose='a',red=true)=>{ const L='#6f7f8f', A='#cdbba5', P=(dx,dy)=>`${x+dx} ${dy}`;
+  const legFwd=`M${P(1,62)} L${P(10,69)} L${P(8,78)} L${P(13,79)}`, legBack=`M${P(-1,62)} L${P(-6,71)} L${P(-15,72)} L${P(-14,77)}`;
+  const legStance=`M${P(1,62)} L${P(4,72)} L${P(2,82)} L${P(8,83)}`, legSwing=`M${P(-1,62)} L${P(3,71)} L${P(-6,76)} L${P(-3,79)}`;
+  const armBack=`M${P(0,44)} L${P(-13,51)} L${P(-6,58)}`, armFwd=`M${P(1,44)} L${P(7,52)} L${P(13,46)}`;
+  const armMidN=`M${P(0,44)} L${P(-4,53)} L${P(3,58)}`, armMidF=`M${P(1,44)} L${P(-1,53)} L${P(6,57)}`;
+  const set={a:[{leg:legBack,arm:armFwd},{leg:legFwd,arm:armBack}], c1:[{leg:legSwing,arm:armMidF},{leg:legStance,arm:armMidN}],
+             b:[{leg:legFwd,arm:armBack},{leg:legBack,arm:armFwd}], c2:[{leg:legStance,arm:armMidF},{leg:legSwing,arm:armMidN}]}[pose];
+  const [far,near]=set;
+  const body=`<rect x="${x-7}" y="38" width="14" height="26" rx="6" fill="${red?'#e8655f':'#9fb6c9'}" stroke="#5b4a3a" stroke-width="2.5"/>`+
+    `<circle cx="${x}" cy="29" r="8" fill="#cdbba5" stroke="#5b4a3a" stroke-width="2.5"/><circle cx="${x+4.2}" cy="27.4" r="1.4" fill="#5b4a3a"/>`;
+  const lean=inner=>`<g transform="rotate(12 ${x} 62)">${inner}</g>`;
+  /* in the frames with a foot on the ground the body is a little lower */
+  const low=pose[0]==='c'?' transform="translate(0 1.5)"':'';
+  return `<g${low}>`+B19_LIMB(far.leg,L)+lean(B19_LIMB(far.arm,A))+B19_LIMB(near.leg,L)+lean(body+B19_LIMB(near.arm,A))+`</g>`; };
+
+/* The four frames take turns, 0.09 s each (0.36 s a stride pair), from begin for about dur s; before and after, the person
+   rests in pose 'a' (in the air). */
+const B19_STRIDES=(x,begin,dur,red=true)=>{ const n=Math.max(1,Math.round(dur/0.36)), k=`begin="${begin}s" dur="0.36s" repeatCount="${n}" calcMode="discrete"`;
+  return ['a','c1','b','c2'].map((q,i)=>`<g${i?' opacity="0"':''}>${B19_RUNNER(x,q,red)}<animate attributeName="opacity" values="${[0,1,2,3].map(j=>j===i?1:0).join(';')}" ${k}/></g>`).join(''); };
+
+/* run = move fast on foot: the person runs in from the left (dist) and ends at x, in the air. A dashed brown trail grows on the
+   floor behind them, with a small arrowhead at their back foot (as the moving ball's trail). */
+const RUN_ACT=({x,dist=50,begin=0.2,dur=0.8,red=true})=>{ const ty=85, t0=x-dist-14, t1=x-21;
+  const trail=`<line x1="${t0}" y1="${ty}" x2="${t0}" y2="${ty}" stroke="#8a7a68" stroke-width="2.4" stroke-dasharray="3 3.5" stroke-linecap="round">`+
+    `<animate attributeName="x2" values="${t0};${t1}" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.6 1" begin="${begin}s" dur="${dur}s" fill="freeze"/></line>`;
+  return trail+`<g transform="translate(${-dist} 0)"><animateTransform attributeName="transform" type="translate" values="${-dist} 0;0 0" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.6 1" begin="${begin}s" dur="${dur}s" fill="freeze"/>`+
+    SHADOW(x,89,8)+CHEV(x-21,1,ty)+B19_STRIDES(x,begin,dur,red)+`</g>`; };
+
+const RUN_ONE=svg(FLOOR+FIT(RUN_ACT({x:72,dist:52}),5,92));
+/* runs: the third-person scene; the person spoken about runs, far away on the right. */
+const RUNS=(()=>{ const x=62, e=122, s=T_FAR.s, ex=x+(e-x)*s;
+  return THIRD_SCENE({lasso:false,pulseAt:2100,target:[ex+3,47],box:[x-8,30,ex+10,76],named:AT(x,T_FAR.feet,s,RUN_ACT({x:e,dist:60,begin:1.0,dur:0.8}))}); })();
+/* running: the person runs along the time bar (strides all the way); the arrow arrives at the start and follows them. */
+const RUNNING=CONT3('rng',x=>SMALL(x,.62,SHADOW(x,89,8)+B19_RUNNER(x,'a')),x=>SMALL(x,.62,SHADOW(x,89,8)+B19_STRIDES(x,0,2.3)),'',26,80,[4.3,52,5]);
+/* ran: as took; the person runs in the past, then moves through time to "now", leaving the red runner behind. */
+const RAN=PAST_ACT((x,red)=>RUN_ACT({x,dist:34,begin:0.1,dur:0.7,red}),{from:1.2,to:2.2,a:34});
+
+/* A person sitting on a stool, facing right (6 Dec 2026): the standard person, seat height 76, thighs level, shins down. */
+const B19_STOOL=x=>`<ellipse cx="${x+2}" cy="89" rx="13" ry="2.4" fill="#e2d6c1"/><g stroke="#5b4a3a" stroke-width="2.2" stroke-linejoin="round">`+
+    `<rect x="${x-9}" y="78" width="4" height="10" rx="1.5" fill="#e9b97e"/><rect x="${x+5}" y="78" width="4" height="10" rx="1.5" fill="#e9b97e"/>`+
+    `<rect x="${x-12}" y="75.5" width="24" height="4.5" rx="2.2" fill="#f2c993"/></g>`;
+const B19_SITTER=x=>{ const L='#6f7f8f', A='#cdbba5';
+  return B19_STOOL(x)+B19_LIMB(`M${x-1} 72 L${x+11} 72 L${x+11} 82 L${x+17} 83`,L)+B19_LIMB(`M${x+1} 72.5 L${x+14} 72.5 L${x+14} 82 L${x+20} 83`,L)+
+    `<rect x="${x-7}" y="48" width="14" height="27" rx="6" fill="#9fb6c9" stroke="#5b4a3a" stroke-width="2.5"/>`+
+    `<circle cx="${x}" cy="40" r="8" fill="#cdbba5" stroke="#5b4a3a" stroke-width="2.5"/><circle cx="${x+4.2}" cy="38.4" r="1.4" fill="#5b4a3a"/>`+
+    B19_LIMB(`M${x+2} 54 L${x+6} 63 L${x+13} 68`,A); };
+
+/* stand = be upright (Axel, 6 Dec 2026): the red person stands still next to a person sitting on a stool. No movement. */
+const STAND_PAIR=(x,red=true,mark=false)=>B19_SITTER(x-38)+(mark?`<g data-carrier="1.15">${FIG({x,red,face:'l'})}</g>`:FIG({x,red,face:'l'}));
+/* Only the red person pulses (Axel, 6 Dec 2026): THIRD_SCENE marks the whole drawing spoken about (PULSE, 1.12); this takes that
+   mark off, so only what the drawing marks itself pulses. */
+const ONLY_MARKED=v=>v.replace('<g data-carrier="1.12">','<g>');
+/* Past, pulsing once (Axel, 6 Dec 2026): as PAST_ACT, but the copy left in the past has no pulse of its own; the card's end pulses
+   only what the copy marks (the red person). mover: what moves on to "now" (default: the plain person). */
+const B19_PAST=(red,{from=1.9,to=2.9,a=16,mover=x=>FIG({x})}={})=>{ const T=Math.round((to+0.6)*1000), n=84, pa=(from*1000/T*100).toFixed(1), pb=(to*1000/T*100).toFixed(1);
+  const copy=`<g opacity="0"><animate attributeName="opacity" values="1;.7" begin="${from}s" dur="${(to-from).toFixed(2)}s" fill="freeze"/>${SMALL(a,.62,red(a,true))}</g>`;
+  const doer=`<g>${SMALL(a,.62,red(a,false))}<set attributeName="opacity" to="0" begin="${from}s" fill="freeze"/></g>`;
+  const mv=`<g opacity="0"><set attributeName="opacity" to="1" begin="${from}s" fill="freeze"/><g><animateTransform attributeName="transform" type="translate" values="0 0;${n-a} 0" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${from}s" dur="${(to-from).toFixed(2)}s" fill="freeze"/>${SMALL(a,.62,mover(a))}</g></g>`;
+  return svg(AN_CALM+TIMELINE_CLOCKS([{x:a,kind:'past',h:2},{x:n,kind:'now',h:5}])+FLOOR+doer+copy+mv+MOVING_CLOCK(T,a,n,pa,pb)); };
+const STAND_ONE=svg(FLOOR+FIT(STAND_PAIR(68),5,92));
+/* stands: the third-person scene; the pair is far away on the right, and the speaker points at the one standing. */
+const STANDS=(()=>{ const x=102, s=T_FAR.s, sx=x-38*s;
+  return ONLY_MARKED(THIRD_SCENE({lasso:false,pulseAt:1000,target:[x-3,49],box:[sx-12*s-2,30,x+10,76],named:AT(x,T_FAR.feet,s,STAND_PAIR(x,true,true))})); })();
+/* standing: the pair moves along the time bar together; the red person stays upright, and the arrow follows them. */
+const STANDING=CONT3('sdg',x=>SMALL(x,.62,STAND_PAIR(x)),x=>SMALL(x,.62,STAND_PAIR(x)),'',40,82);
+/* stood: as took; the person stands in the past, then moves through time to "now", leaving the red standing person behind. */
+const STOOD=B19_PAST((x,red)=>STAND_PAIR(x,red,red),{from:0.6,to:1.6,a:40});
+
+/* stand (2) = rise to the feet (Axel, 6 Dec 2026): the red person sits on the stool, leans forward, and rises to stand upright over
+   the feet, in front of the stool. A faint copy stays sitting on the stool, so the last frame shows where they rose from.
+   sx: where the person sits; they stand at sx+13. The legs move by path (same points in each pose), the upper body by a translate
+   (the hips) and a lean about the hips. */
+const RISE_ACT=({sx,begin=0.4,dur=1.1,red=true,stool=true,withGhost=true})=>{ const X=sx+13, L='#6f7f8f', kt='0;0.5;1', ks='0.42 0 0.58 1;0.42 0 0.58 1', tm=`begin="${begin}s" dur="${dur}s" fill="freeze" calcMode="spline" keyTimes="${kt}" keySplines="${ks}"`;
+  const leg=(a,b,c)=>`<path d="${a}" fill="none" stroke="#5b4a3a" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="d" values="${a};${b};${c}" ${tm}/></path>`+
+    `<path d="${a}" fill="none" stroke="${L}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="d" values="${a};${b};${c}" ${tm}/></path>`;
+  const legs=leg(`M${sx-1} 72 L${sx+11} 72 L${sx+11} 82 L${sx+17} 83`,`M${sx+5} 70 L${sx+12} 74 L${sx+10} 82 L${sx+16} 83`,`M${X-3} 62 L${X-3.5} 72 L${X-4} 82 L${X+2} 83`)+
+    leg(`M${sx+1} 72.5 L${sx+14} 72.5 L${sx+14} 82 L${sx+20} 83`,`M${sx+7} 70.5 L${sx+15} 74 L${sx+13} 82 L${sx+19} 83`,`M${X+3} 62 L${X+3} 72 L${X+3} 82 L${X+9} 83`);
+  const full=PERSON(X).replace(`<ellipse cx="${X+2}" cy="85" rx="11" ry="2.4" fill="#e2d6c1"/>`,''), upper0=full.slice(full.indexOf(`<rect x="${X-7}" y="38"`)), upper=red?RED_BODY(upper0):upper0;
+  const body=`<g transform="translate(${sx-X} 10)"><animateTransform attributeName="transform" type="translate" values="${sx-X} 10;-7 8;0 0" ${tm}/>`+
+    `<g><animateTransform attributeName="transform" type="rotate" values="0 ${X} 62;30 ${X} 62;0 ${X} 62" ${tm}/>${upper}</g></g>`;
+  const ghost=`<g opacity="0"><animate attributeName="opacity" values="0;.38" begin="${begin}s" dur="0.3s" fill="freeze"/>${RED_BODY(B19_SITTER(sx)).replace(/<ellipse[^>]*\/>/,'')}</g>`;
+  return (stool?B19_STOOL(sx):'')+(withGhost?ghost:'')+SHADOW(X+2,89,9)+`<g data-carrier="1.1">${legs}${body}</g>`; };
+const STAND_RISE=svg(FLOOR+FIT(RISE_ACT({sx:42}),5,92));
+
+/* stand (2) forms (Axel, 6 Dec 2026): rises / rising / rose to the feet. */
+const STANDS_RISE=(()=>{ const sx=88, s=T_FAR.s, X=sx+13*s;
+  return ONLY_MARKED(THIRD_SCENE({lasso:false,pulseAt:2300,target:[X,47],box:[sx-12*s-2,30,X+10,76],named:AT(sx,T_FAR.feet,s,RISE_ACT({sx,begin:1.0}))})); })();
+/* rising: the stool stays at the start of the time bar; the person rises in slow motion as they move along with the bar. */
+const STANDING_RISE=CONT3('sdg2',x=>SMALL(x,.62,RED_BODY(B19_SITTER(x-13)).replace(/<ellipse[^>]*\/>/,'')),x=>SMALL(x,.62,RISE_ACT({sx:x-13,begin:0.5,dur:1.4,stool:false,withGhost:false})),
+  SMALL(40,.62,B19_STOOL(27)),40,80);
+/* rose: as stood; the person rises in the past, then moves through time to "now", leaving the red standing person by the stool. */
+const STOOD_RISE=B19_PAST((x,red)=>RISE_ACT({sx:x-13,begin:0.1,dur:1.0,red,withGhost:false}),{from:1.4,to:2.4,a:40});
+
+const BATCH19_CARDS=[
+  {word:'run', set:[{def:'move fast on foot',svg:RUN_ONE,anim:1050}]},
+  {word:'runs', set:[{def:'moves fast on foot',svg:RUNS,anim:2700}]},
+  {word:'running', set:[{def:'moving fast on foot',svg:RUNNING,...ING18}]},
+  {word:'ran', set:[{def:'moved fast on foot',svg:RAN,anim:2800,defAt:2800}]},
+  {word:'stand', set:[{def:'be upright',svg:STAND_ONE},{def:'rise to the feet',svg:STAND_RISE,anim:1550}]},
+  {word:'stands', set:[{def:'is upright',svg:STANDS,anim:1600},{def:'rises to the feet',svg:STANDS_RISE,anim:2800}]},
+  {word:'standing', set:[{def:'being upright',svg:STANDING,...ING18},{def:'rising to the feet',svg:STANDING_RISE,...ING18}]},
+  {word:'stood', set:[{def:'was upright',svg:STOOD,anim:2200,defAt:2200},{def:'rose to the feet',svg:STOOD_RISE,anim:3000,defAt:3000}]},
+];
+
+/* ---- Batch 20: become family (become, becomes, becoming, became) and get family (get, gets, getting, got: 2 cards each).
+   Definitions approved by Axel, 6 Dec 2026: become "come to be"; get (1) "receive", (2) "take possession" (Axel's wording;
+   the early proposal "come to have" / "become" was replaced). Built like batches 18 and 19: base = one scene; -s = the
+   third-person scene; -ing = CONT3 (the arrow arrives at the start of the time bar, then follows); past = PAST_ACT.
+   Inside the PRON scope, after batch 19. ---- */
+
+/* become = come to be (6 Dec 2026): a plain block on the floor rounds into a ball and turns red where it stands. A dashed outline of
+   the block fades in as its corners round, so the last frame shows what it was and what it came to be. side: the block's size;
+   red=false (the past form's doer) ends blue. */
+const BECOME_ACT=({x,begin=0.3,dur=0.9,red=true,side=22,outline:ol=true})=>{ const h=side/2, cy=88-h, end=f2(begin+dur), col=red?'#e8655f':'#9fb6c9',
+  tm=`begin="${begin}s" dur="${dur}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1"`;
+  const outline=`<rect x="${x-h-2.5}" y="${cy-h-2.5}" width="${side+5}" height="${side+5}" rx="2" fill="none" stroke="#7a6a58" stroke-width="2" stroke-dasharray="3 3" opacity="0"><animate attributeName="opacity" values="0;1" ${tm}/></rect>`;
+  const block=`<g><rect x="${x-h}" y="${cy-h}" width="${side}" height="${side}" rx="2" fill="${NEUTRAL}" stroke="#5b4a3a" stroke-width="2.5"><animate attributeName="rx" values="2;${h}" ${tm}/><animate attributeName="fill" values="${NEUTRAL};${col}" ${tm}/></rect><set attributeName="opacity" to="0" begin="${end}s" fill="freeze"/></g>`;
+  const ball=`<g opacity="0"><set attributeName="opacity" to="1" begin="${end}s" fill="freeze"/>${BALL(x,cy,h,col)}</g>`;
+  return SHADOW(x,89,h+2)+(ol?outline:'')+block+`<g data-carrier="1.15">${ball}</g>`; };
+
+/* become with a time line (Axel, 6 Dec 2026): the change takes time. A faint copy of the block stays where it started; the block
+   moves along under the time line with the travelling clock and rounds into the red ball as it goes. nowX: the "now" dot (became:
+   the change ends before "now", and the clock then goes on to "now" alone). Times in s; T: the card's length in ms. */
+let B20_CK=0;
+const B20_CLOCK=(T,stops,y=20,h0=2)=>{ const id='bclk'+(B20_CK++), x0=stops[0][1], span=Math.max(1,stops[stops.length-1][1]-x0);
+  const kf=(n,f)=>`@keyframes ${n}{${stops.map(([p,x])=>`${p}%{transform:${f(x)}}`).join('')}}`, end=f=>f(stops[stops.length-1][1]);
+  const mv=x=>`translateX(${x-x0}px)`, mn=x=>`rotate(${f2(1080*(x-x0)/span)}deg)`, hr=x=>`rotate(${f2(h0*30+90*(x-x0)/span)}deg)`;
+  const hand=(n,f,len,w)=>`<g class="an" style="transform-box:fill-box;transform-origin:50% 100%;transform:${end(f)};animation:${n} ${T}ms ease-in-out both"><line x1="${x0}" y1="${y}" x2="${x0}" y2="${y-len}" stroke="#5b4a3a" stroke-width="${w}" stroke-linecap="round"/></g>`;
+  return `<style>${kf(id+'m',mv)}${kf(id+'n',mn)}${kf(id+'h',hr)}</style><g class="an" style="transform:${end(mv)};animation:${id}m ${T}ms ease-in-out both">`+
+    `<circle cx="${x0}" cy="${y}" r="7.5" fill="#fffdf8" stroke="#5b4a3a" stroke-width="2"/>`+hand(id+'n',mn,5.6,1.6)+hand(id+'h',hr,4.2,2.2)+`<circle cx="${x0}" cy="${y}" r="1.3" fill="#5b4a3a"/></g>`; };
+const BECOME_TL=({x0,x1,t0,t1,T,nowX=null,n0=null,n1=null,side=18})=>{ const P=t=>f2(t*1000/T*100), h=side/2;
+  const stops=[[0,x0],[P(t0),x0],[P(t1),x1]].concat(nowX!=null?[[P(n0),x1],[P(n1),nowX]]:[]).concat([[100,nowX??x1]]);
+  const kt=[0,t0*1000/T,t1*1000/T,1].map(f2).join(';');
+  const thing=`<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;${x1-x0} 0;${x1-x0} 0" keyTimes="${kt}" calcMode="spline" keySplines="0 0 1 1;0.42 0 0.58 1;0 0 1 1" dur="${T/1000}s" fill="freeze"/>`+
+    BECOME_ACT({x:x0,begin:t0,dur:t1-t0,side,outline:false})+`</g>`;
+  const start=FAINT(SHADOW(x0,89,h+2)+`<rect x="${x0-h}" y="${88-side}" width="${side}" height="${side}" rx="2" fill="${NEUTRAL}" stroke="#5b4a3a" stroke-width="2.5"/>`);
+  return AN_CALM+TIMELINE_CLOCKS(nowX!=null?[{x:nowX,kind:'now',h:5}]:[])+B20_CLOCK(T,stops)+start+thing; };
+
+const BECOME_ONE=svg(FLOOR+BECOME_TL({x0:24,x1:72,t0:0.3,t1:1.4,T:1500}));
+/* becomes: the third-person scene; the time line with the changing block is far away on the right, and the speaker points at the
+   red ball. The drawing is moved 55 to the right and scaled 0.6 (x -> 77+0.6x). */
+const BECOMES=THIRD_SCENE({lasso:false,pulseAt:2100,target:[77+0.6*72,74-52.8+0.6*79],box:[78,30,136,76],
+  named:AT(110,T_FAR.feet,T_FAR.s,`<g transform="translate(55 0)">${FLOOR}${BECOME_TL({x0:24,x1:72,t0:1.0,t1:2.0,T:2100})}</g>`)});
+/* becoming: the block rounds slowly as it moves along the time bar; the arrow arrives at the start and follows it. */
+const BECOMING=CONT3('bcg',x=>SMALL(x,.62,BECOME_ACT({x,begin:99})),x=>SMALL(x,.62,BECOME_ACT({x,begin:0.6,dur:1.6})),'',26,80,[0,81,7]);
+/* became: as become, but the change ends before "now": the block rounds as it moves from x0 to x1, then the clock goes on
+   alone to the "now" dot, leaving the red ball behind "now". */
+const BECAME=svg(FLOOR+BECOME_TL({x0:16,x1:52,t0:0.2,t1:1.2,n0:1.4,n1:2.2,nowX:84,T:2400}));
+
+/* get (1) = receive (6 Dec 2026): a plain person walks up with the ball in the hand and hands it over; the red person (facing left)
+   ends holding it. Different from take (1), where the red person reaches for the ball. x: the red person; the giver stops at x-44. */
+const RECEIVE_ACT=({x,begin=0.2,dist=18,red=true,passDur=0.6})=>{ const gx=x-44, t1=f2(begin+(dist?0.8:0)), [hx,hy]=HAND5(gx), d=(x-15)-hx;
+  const held=`<g>${BALL(hx,hy,5,NEUTRAL)}<set attributeName="opacity" to="0" begin="${t1}s" fill="freeze"/></g>`;
+  const pass=`<g opacity="0"><set attributeName="opacity" to="1" begin="${t1}s" fill="freeze"/><g transform="translate(${hx} ${hy})"><animateMotion path="M0 0 Q ${d/2} -6, ${d} 0" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${t1}s" dur="${passDur}s" fill="freeze"/>${BALL(0,0,5,NEUTRAL)}</g></g>`;
+  return WALK_IN({x:gx,dist,begin,red:false,extra:held})+`<g data-carrier="1.1">${FIG({x,red,face:'l'})}${pass}</g>`; };
+const RECEIVE_ONE=svg(FLOOR+FIT(RECEIVE_ACT({x:74}),-4,104));
+const GETS_1=(()=>{ const x=112, s=T_FAR.s;
+  return THIRD_SCENE({lasso:false,pulseAt:2500,target:[x-2,48],box:[x-44*s-8*s,30,x+10,76],named:AT(x,T_FAR.feet,s,RECEIVE_ACT({x,begin:1.0}))}); })();
+/* getting (1): the giver and the red person move along the time bar together; the ball passes over slowly. */
+const GETTING_1=CONT3('gtg1',x=>SMALL(x,.62,RECEIVE_ACT({x,begin:99,dist:0})),x=>SMALL(x,.62,RECEIVE_ACT({x,begin:0.6,dist:0,passDur:1.4})),'',40,84);
+const GOT_1=PAST_ACT((x,red)=>RECEIVE_ACT({x,begin:0.1,dist:12,red}),{from:1.3,to:2.3,a:40});
+
+/* get (2) = take possession (6 Dec 2026): the red person walks over to the table (legs moving), picks up the ball and holds it.
+   The movement arrow follows the ball (Axel, 6 Dec 2026): as the ball comes off the table, a dashed brown trail fades in from its
+   place on the table to the ball in the hand, with a small arrowhead touching its back. x: where they stop; table x+25 to x+69. */
+const FETCH_ACT=({x,dist=30,begin=0.1,walkDur=0.8,dur=1.0,red=true})=>{ const t1=f2(begin+walkDur), tm=f2(t1+dur*0.5);
+  const trail=`<g opacity="0"><animate attributeName="opacity" values="0;1" begin="${tm}s" dur="${f2(dur*0.5)}s" fill="freeze"/>`+
+    `<path d="M${x+31} 56 C ${x+30} 46, ${x+27} 59, ${x+20.5} 59" fill="none" stroke="#8a7a68" stroke-width="2.2" stroke-dasharray="2.6 3" stroke-linecap="round"/>${CHEV_AT(x+20.5,59,180)}</g>`;
+  return TABLE(x+25,x+69,62)+VIS(0,t1,BALL(x+31,56,5,NEUTRAL))+
+    VIS(0,t1,WALK_IN({x,dist,begin,red,dur:walkDur}))+
+    VIS(t1,null,REACH({x,mode:'take',begin:t1,dur,red,noTable:true}))+trail; };
+const FETCH_ONE=svg(FLOOR+FIT(FETCH_ACT({x:44}),0,116));
+const GETS_2=FAR_SCENE(FETCH_ACT({x:78,dist:16,begin:1.0}),78,44);
+/* getting (2) (Axel, 6 Dec 2026): no walk to the table. The red person stands at the table; the time bar and the clock run while
+   they bend down and pick up the ball, in slow motion. The arrow is there from the start and follows the head as they lean. */
+const GETTING_2=(()=>{ const T=2300, a=PC(0.5,T), x0=26, x1=84, px=30, d=1.8, th=34*Math.PI/180;
+  const bar=AN('gtg2b',T,'transform:scaleX(1)',`0%{transform:scaleX(0)}${a}%{transform:scaleX(0)}100%{transform:scaleX(1)}`,
+    `<rect x="${x0}" y="31" width="${x1+6-x0}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
+    .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;animation-timing-function:linear;');
+  const hx=f2(33*Math.sin(th)*.62), hy=f2((33-33*Math.cos(th))*.62);
+  const arrow=LIVE_ARROW(px,51.4,5,1,0.02,[{d:[hx,hy],t:0.5,dur:f2(d*0.38)},{d:[-hx,-hy],t:f2(0.5+d*0.62),dur:f2(d*0.38)}]);
+  return svg(AN_CALM+TIMELINE_CLOCKS([{x:x0,kind:'past',h:2},{x:56,kind:'now',h:4}])+bar+MOVING_CLOCK(T,x0,x1+6,a,100,2,20,true)+FLOOR+
+    SMALL(px,.62,TAKE_ACT({x:px,begin:0.5,dur:d}))+arrow); })();
+const GOT_2=PAST_ACT((x,red)=>FETCH_ACT({x,dist:20,begin:0.1,red}),{from:2.2,to:3.2,a:30});
+
+const BATCH20_CARDS=[
+  {word:'become', set:[{def:'come to be',svg:BECOME_ONE,anim:1500}]},
+  {word:'becomes', set:[{def:'comes to be',svg:BECOMES,anim:2100}]},
+  {word:'becoming', set:[{def:'coming to be',svg:BECOMING,...ING18}]},
+  {word:'became', set:[{def:'came to be',svg:BECAME,anim:2400,defAt:2400}]},
+  {word:'get', set:[{def:'receive',svg:RECEIVE_ONE,anim:1700},{def:'take possession',svg:FETCH_ONE,anim:2100}]},
+  {word:'gets', set:[{def:'receives',svg:GETS_1,anim:2700},{def:'takes possession',svg:GETS_2,anim:3000}]},
+  {word:'getting', set:[{def:'receiving',svg:GETTING_1,...ING18},{def:'taking possession',svg:GETTING_2,...ING18}]},
+  {word:'got', set:[{def:'received',svg:GOT_1,anim:2900,defAt:2900},{def:'took possession',svg:GOT_2,anim:3800,defAt:3800}]},
+];
+
+/* ---- Batch 21: let family (let, lets, letting, let's) and like family (like, likes, liking, liked).
+   Definitions approved by Axel, 6 Dec 2026: let "allow", lets "allows", letting "allowing", let's "let us"; like (1) "enjoy",
+   likes "enjoys", liking "enjoying", liked "enjoyed" (card 1 only). like (2) "similar to" approved by Axel, 6 Dec 2026 ("It looks like a cat.").
+   New exception to the no-symbol rule (Axel, 6 Dec 2026): a smile and a heart may show a feeling, as emotions show mainly in a face.
+   Round 2 (Axel, 6 Dec 2026): the right-hand gatepost and the gate are drawn in front of the person walking between the posts; the
+   red person no longer steps back; letting: the red person opens the gate; let's: no third person, the two red people (speaker and
+   friend) open the gate and go through themselves; like: the person eats a piece of the cake; the smile is drawn from right to left.
+   Verb pattern as batches 18 to 20: base = one scene; -s = the third-person scene; -ing = the time bar; past = PAST_ACT.
+   Round 3 (Axel, 6 Dec 2026): the red person opens the gate with an arm; the plain person walks right through and stops behind the
+   red person; let's: the bubble shows before the walk and moves with the pair, and both arrows come at the same angle.
+   Inside the PRON scope, after batch 20. ---- */
+
+/* A garden gate between two posts: the latch post at l, the hinge post at h. The panel opens towards the hinge (it swings
+   round towards us, so from the side it narrows) from begin for dur. Drawn in two layers: B21_GATE_BACK (shadow, latch post)
+   goes behind the walker, B21_GATE_FRONT (panel, hinge post) in front of them. */
+const B21_WOOD='#e9b97e';
+const B21_POST=x=>`<rect x="${x-2.5}" y="54" width="5" height="34" rx="2" fill="#c9a06e" stroke="#5b4a3a" stroke-width="2.2"/>`;
+const B21_GATE_BACK=(l,h)=>SHADOW((l+h)/2,89,(h-l)/2+3)+B21_POST(l);
+const B21_GATE_FRONT=({l,h,begin=0.2,dur=0.6})=>{ const a=l+2.5, b=h-2.5, w=b-a;
+  const panel=`<g stroke="#5b4a3a" stroke-width="2" stroke-linejoin="round" fill="${B21_WOOD}">`+
+    `<rect x="${a}" y="61" width="${w}" height="4.5" rx="1.5"/><rect x="${a}" y="77" width="${w}" height="4.5" rx="1.5"/>`+
+    [0.18,0.5,0.82].map(k=>`<rect x="${f2(a+w*k-2)}" y="58" width="4" height="27" rx="1.5"/>`).join('')+`</g>`;
+  return `<g transform="translate(${h} 0)"><g><animateTransform attributeName="transform" type="scale" values="1 1;0.32 1" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${begin}s" dur="${dur}s" fill="freeze"/><g transform="translate(${-h} 0)">${panel}</g></g></g>`+B21_POST(h); };
+
+/* let = allow: a plain person waits at the closed gate. The red person, standing on the other side by the hinge post, lifts an arm
+   to the gate and opens it (round 3, Axel, 6 Dec 2026); the plain person walks all the way through and stops behind the red person,
+   still visible. o: the left edge of the scene (about 108 wide). k: slow motion (letting). */
+const B21_OPENER=({x,begin,dur,red=true})=>{ const H=`M${x+2} 43 L${x+3} 53 L${x+4} 62`, U=`M${x+2} 43 L${x+9} 49 L${x+15} 57.5`, F=`M${x+2} 43 L${x+8} 50 L${x+13} 58.5`;
+  const t0=f2(Math.max(0,begin-0.35)), tot=f2(begin+dur-t0), kt=[0,f2((begin-t0)/tot),1].join(';');
+  const an=`<animate attributeName="d" values="${H};${U};${F}" keyTimes="${kt}" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1" begin="${t0}s" dur="${tot}s" fill="freeze"/>`;
+  const R=`M${x+2} 43 L${x+6} 53 L${x+13} 58`;
+  let t=FIG({x,red,face:'l'}); return t.split(`d="${R}"`).join(`d="${F}"`).split(`<path d="${F}"`).map((seg,i)=>i?seg.replace('/>',`>${an}</path>`):seg).join(`<path d="${F}"`); };
+const LET_ACT=({o=0,begin=0.45,red=true,k=1})=>{ const l=o+42, h=o+66, gd=f2(0.6*k), tw=f2(begin+0.45*k), wd=f2(1.2*k);
+  return B21_GATE_BACK(l,h)+WALK_IN({x:o+94,dist:82,begin:tw,dur:wd,red:false})+B21_GATE_FRONT({l,h,begin,dur:gd})+
+    `<g data-carrier="1.15">${B21_OPENER({x:o+77,begin,dur:gd,red})}</g>`; };
+const LET_ONE=svg(FLOOR+FIT(LET_ACT({}),2,110));
+/* lets: the third-person scene; the gate scene is far away on the right (x -> 70+0.6x), and the speaker points at the red person. */
+const LETS=THIRD_SCENE({lasso:false,pulseAt:3000,target:[70+0.6*77,42],box:[75,30,136,76],
+  named:`<g transform="translate(70 ${f2(T_FAR.feet-0.6*88)}) scale(0.6)">${LET_ACT({begin:1.0})}</g>`});
+/* letting: no walk along the bar (as getting (2)): the scene stays where it is while the time bar and the clock run; the red person
+   opens the gate and the plain person walks in, in slow motion. The arrow is on the red person from the start. */
+const ING_STILL=(id,scene,ax,side)=>{ const T=2300, a=PC(0.5,T), x0=26, x1=84;
+  const bar=AN(id,T,'transform:scaleX(1)',`0%{transform:scaleX(0)}${a}%{transform:scaleX(0)}100%{transform:scaleX(1)}`,
+    `<rect x="${x0}" y="31" width="${x1+6-x0}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
+    .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;animation-timing-function:linear;');
+  return svg(AN_CALM+TIMELINE_CLOCKS([{x:x0,kind:'past',h:2},{x:56,kind:'now',h:4}])+bar+MOVING_CLOCK(T,x0,x1+6,a,100,2,20,true)+FLOOR+
+    scene+LIVE_ARROW(ax,51.4,5,side,0.02)); };
+const LETTING=(()=>{ const s=.62; return ING_STILL('ltgb',SMALL(10,s,LET_ACT({o:10,begin:0.6,k:1.15})),f2(10+77*s),-1); })();
+/* let's = let us: no one else opens the gate (Axel, 6 Dec 2026): the speaker and a friend, both red, walk up; the gate swings open
+   as the one in front reaches it, and they both go through. Then the bubble of "us" closes round them; the speaker is at the back. */
+const LETS_US=(()=>{ const l=42, h=66, fe=98, be=78, d=78, t0=0.75, wd=1.8;
+  const loop=LOOP(be-d-9-LM,21-LM,fe-d+14+LM,89,{side:'top',x:Infinity,ccw:false});
+  const us=SVG_FADE_IN(loop.svg+SELF_LINE(be-d+7.3,32.6,loop.jx,loop.jy,true),0.1,.35);
+  /* the speaker and the friend walk together inside the bubble (round 3, Axel, 6 Dec 2026): the bubble shows first, then moves with them */
+  const pair=`<g data-carrier="1.12">${FIG({x:be-d,red:true,walk:true,stride:[t0,wd]})}${FIG({x:fe-d,red:true,walk:true,stride:[t0,wd]})}</g>`;
+  const still=`<g data-carrier="1.12">${FIG({x:be-d,red:true})}${FIG({x:fe-d,red:true})}</g>`;
+  const mv=`<g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="0 0;${d} 0" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${t0}s" dur="${wd}s" fill="freeze"/>`+
+    VIS(0,t0,still)+VIS(t0,f2(t0+wd),pair)+VIS(f2(t0+wd),null,still)+us+`</g>`;
+  return svg(FLOOR+FIT(B21_GATE_BACK(l,h)+mv+B21_GATE_FRONT({l,h,begin:1.05,dur:0.5}),-18,116)); })();
+
+/* like (1) = enjoy (Axel, 6 Dec 2026): the red person stands at a table with a cake on it. They reach out, take a piece of the cake,
+   eat it (the hand brings it to the mouth), then a smile is drawn on their face from right to left, and a red heart rises from the
+   chest to beside the head, between them and the cake. x: the person; the table is x+14 to x+54, the cake at x+30.
+   k: slow motion; hy: where the heart stops (under the time line it rises only to the shoulder). */
+const B21_CAKE=(a,b,top,cx)=>{ const n=Math.max(1,Math.round((b-a)/7.3)), st=(b-a)/n;
+  let wave=`M${a} ${top+3}`; for(let i=0;i<n;i++) wave+=` Q ${f2(a+st*(i+.5))} ${top+8}, ${f2(a+st*(i+1))} ${top+4}`;
+  return `<g stroke="#5b4a3a" stroke-width="2.2" stroke-linejoin="round"><rect x="${a}" y="${top}" width="${f2(b-a)}" height="13" rx="3" fill="#f2c993"/>`+
+    `<path d="${wave} L ${b} ${top+3} Q ${b} ${top}, ${b-3} ${top} L ${a+3} ${top} Q ${a} ${top}, ${a} ${top+3} Z" fill="#fffdf8"/>`+
+    `<rect x="${cx-1.3}" y="${top-7}" width="2.6" height="7" rx="1" fill="#9fb6c9"/></g>`+
+    `<path d="M${cx} ${top-12} Q ${cx+2.4} ${top-9}, ${cx} ${top-7.5} Q ${cx-2.4} ${top-9}, ${cx} ${top-12} Z" fill="#f2b84b" stroke="#5b4a3a" stroke-width="1.4"/>`; };
+const B21_PIECE=`<g stroke="#5b4a3a" stroke-width="1.8" stroke-linejoin="round"><rect x="-3.2" y="-4" width="6.4" height="8" rx="1.5" fill="#f2c993"/><path d="M-3.2 -1.5 L-3.2 -2.5 Q -3.2 -4, -1.7 -4 L 1.7 -4 Q 3.2 -4, 3.2 -2.5 L 3.2 -1.5 Q 1.6 0.8, 0 -1.2 Q -1.6 0.8, -3.2 -1.5 Z" fill="#fffdf8"/></g>`;
+const B21_HEART=(cx,cy,r,col='#e8655f')=>`<path d="M${cx} ${f2(cy+r*0.9)} C ${f2(cx-r*1.5)} ${f2(cy-r*0.1)}, ${f2(cx-r*0.9)} ${f2(cy-r*1.3)}, ${cx} ${f2(cy-r*0.45)} C ${f2(cx+r*0.9)} ${f2(cy-r*1.3)}, ${f2(cx+r*1.5)} ${f2(cy-r*0.1)}, ${cx} ${f2(cy+r*0.9)} Z" fill="${col}" stroke="#5b4a3a" stroke-width="2"/>`;
+/* the smile, in profile at the front of the face, drawn in like a pen line from right to left */
+const B21_SMILE=(x,t,dur=0.35)=>{ const d=`M${x+7.6} 31.4 Q ${x+5.4} 35, ${x+2.6} 32.4`;
+  return `<path d="${d}" fill="none" stroke="#5b4a3a" stroke-width="1.7" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1">`+
+    `<animate attributeName="stroke-dashoffset" values="1;0" begin="${t}s" dur="${dur}s" fill="freeze"/></path>`; };
+const LIKE_ACT=({x,begin=0.2,red=true,k=1,hy=13})=>{ const T=v=>f2(begin+v*k), col=red?'#e8655f':'#e7b9b4', cx=x+30;
+  /* the arm: rest, reach to the cake, hand to the mouth, rest again */
+  const R=`M${x+2} 43 L${x+6} 53 L${x+13} 58`, A=`M${x+2} 43 L${x+11} 50 L${x+19.5} 51`, M=`M${x+2} 43 L${x+10} 50 L${x+9} 35.5`;
+  const kt=[0,0.4,0.5,0.9,1.0,1.4].map(v=>f2(v/1.4)).join(';');
+  let fig=FIG({x,red}); const an=`<animate attributeName="d" values="${R};${A};${A};${M};${M};${R}" keyTimes="${kt}" calcMode="spline" keySplines="${Array(5).fill('0.42 0 0.58 1').join(';')}" begin="${T(0)}s" dur="${f2(1.4*k)}s" fill="freeze"/>`;
+  fig=fig.split(`<path d="${R}"`).map((seg,i)=>i?seg.replace('/>',`>${an}</path>`):seg).join(`<path d="${R}"`);
+  const cake=VIS(0,T(0.45),B21_CAKE(cx-11,cx+11,49,cx))+VIS(T(0.45),null,B21_CAKE(cx-4,cx+11,49,cx));
+  const piece=`<g opacity="0"><set attributeName="opacity" to="1" begin="${T(0.45)}s" fill="freeze"/><set attributeName="opacity" to="0" begin="${T(1.0)}s" fill="freeze"/>`+
+    `<g transform="translate(${x+21} 52)"><animateTransform attributeName="transform" type="translate" values="${x+21} 52;${x+21} 52;${x+10} 35" keyTimes="0;0.11;1" calcMode="spline" keySplines="0 0 1 1;0.42 0 0.58 1" begin="${T(0.45)}s" dur="${f2(0.45*k)}s" fill="freeze"/>${B21_PIECE}</g></g>`;
+  const hx=x+13, rise=f2(0.6*k);
+  const heart=`<g opacity="0"><set attributeName="opacity" to="1" begin="${T(1.45)}s" fill="freeze"/><g transform="translate(${hx} ${hy})"><animateTransform attributeName="transform" type="translate" values="${x+4} 46;${hx} ${hy}" calcMode="spline" keyTimes="0;1" keySplines="0.3 0.6 0.4 1" begin="${T(1.45)}s" dur="${rise}s" fill="freeze"/>`+
+    `<g><animateTransform attributeName="transform" type="scale" values="0.4;1" calcMode="spline" keyTimes="0;1" keySplines="0.3 0.6 0.4 1" begin="${T(1.45)}s" dur="${rise}s" fill="freeze"/>${B21_HEART(0,0,5.2,col)}</g></g></g>`;
+  return TABLE(x+14,x+54,62)+cake+`<g data-carrier="1.12">${fig}${B21_SMILE(x,T(1.05),f2(0.35*k))}${heart}</g>`+piece; };
+const LIKE_ONE=svg(FLOOR+FIT(LIKE_ACT({x:34}),-4,96));
+/* likes: the third-person scene, the person and the cake far away on the right */
+const LIKES=FAR_SCENE(LIKE_ACT({x:84,begin:1.0}),84,36);
+/* liking: as letting: the scene stays where it is while the time bar and the clock run; the eating, the smile and the heart come slowly. */
+const LIKING=(()=>{ const px=38; return ING_STILL('lkgb',SMALL(px,.62,LIKE_ACT({x:px,begin:0.4,k:1.0,hy:26})),px,1); })();
+const LIKED=PAST_ACT((x,red)=>LIKE_ACT({x,begin:0.1,red}),{from:2.2,to:3.2,a:26});
+
+
+/* like (2) = similar to (Axel, 6 Dec 2026): a plain ball on the floor; a red shape rolls in from the right and stops beside it. It is
+   nearly the same but not identical (a little smaller and slightly egg-shaped), unlike "same" (two identical balls). The dashed brown
+   trail is drawn behind it, with the small arrowhead touching its back. */
+const B21_EGG=(cx,cy)=>`<ellipse cx="${cx}" cy="${cy}" rx="9.6" ry="11.6" fill="#e8655f" stroke="#5b4a3a" stroke-width="2.5" transform="rotate(-12 ${cx} ${cy})"/>`+
+  `<path d="M${cx-5.6} ${cy-4.8} a6 6 0 0 1 4.6 -3.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>`;
+const LIKE_SIMILAR=(()=>{ const ex=68, ey=88-11.8, from=34, b=0.2, d=0.8;
+  const trail=`<g opacity="0"><animate attributeName="opacity" values="0;1" begin="${f2(b+d*0.5)}s" dur="${f2(d*0.5)}s" fill="freeze"/>`+
+    TRAIL(`M95 80 L ${ex+14} 80`)+CHEV_AT(ex+11,80,180)+`</g>`;
+  const egg=`<g data-carrier="1.15"><g transform="translate(0 0)"><animateTransform attributeName="transform" type="translate" values="${from} 0;0 0" calcMode="spline" keyTimes="0;1" keySplines="0.42 0 0.58 1" begin="${b}s" dur="${d}s" fill="freeze"/>${SHADOW(ex,89,9)}${B21_EGG(ex,ey)}</g></g>`;
+  return svg(FLOOR+SHADOW(36,89,11)+BALL(36,76,12,NEUTRAL)+trail+egg); })();
+
+const BATCH21_CARDS=[
+  {word:'let', set:[{def:'allow',svg:LET_ONE,anim:2200}]},
+  {word:'lets', set:[{def:'allows',svg:LETS,anim:3000}]},
+  {word:'letting', set:[{def:'allowing',svg:LETTING,...ING18}]},
+  {word:"let's", set:[{def:'let us',svg:LETS_US,anim:2600,arrowSide:-1}]},
+  {word:'like', set:[{def:'enjoy',svg:LIKE_ONE,anim:2300,arrowSide:-1},{def:'similar to',svg:LIKE_SIMILAR,anim:1100}]},
+  {word:'likes', set:[{def:'enjoys',svg:LIKES,anim:3100,arrowSide:-1}]},
+  {word:'liking', set:[{def:'enjoying',svg:LIKING,...ING18}]},
+  {word:'liked', set:[{def:'enjoyed',svg:LIKED,anim:3800,defAt:3800}]},
+];
+
+return {ME,MINE,YOU,YOURS,HE,SHE,HIS,HERS,IT,ITS,IT_ANIMAL,ITS_ANIMAL,WE,OURS,THEY,THEIRS,BATCH3:BATCH3_CARDS,BATCH4:BATCH4_CARDS,BATCH6:BATCH6_CARDS,BATCH5:BATCH5_CARDS,BATCH7:BATCH7_CARDS,BATCH8:BATCH8_CARDS,BATCH9:BATCH9_CARDS,R91,BATCH11:BATCH11_CARDS,BATCH12:BATCH12_CARDS,BATCH13:BATCH13_CARDS,BATCH14:BATCH14_CARDS,BATCH15:BATCH15_CARDS,BATCH16:BATCH16_CARDS,BATCH17:BATCH17_CARDS,BATCH18:BATCH18_CARDS,BATCH19:BATCH19_CARDS,BATCH20:BATCH20_CARDS,BATCH21:BATCH21_CARDS};
 })();
 /* A standard person (no shadow) whose front arm points at (tx,ty), as in the pronoun cards. */
 const POINTING_PERSON=(x,tx,ty)=>{
@@ -2140,13 +3223,32 @@ CARDS.by[1]={...CARDS.by[1],def:'using',svg:CARDS.by[1].svg.replace(
 if(!CARDS.by[1].svg.includes('values="1 1.000;1 0.866')) console.warn('r92: by (2) key turn not replaced');
 })();
 /* ---- Round 93 (Axel, 16 Nov 2026) ---- */
-/* come: the definition is now "move closer" (pairs with go = "move away"). */
+/* come: the definition is now "move closer" (pairs with go = "move away"). comes, coming and came are unchanged for now. */
 CARDS.come[0]={...CARDS.come[0],def:'move closer'};
-/* comes, coming, came follow come (Axel, 16 Nov 2026) */
-CARDS.comes[0]={...CARDS.comes[0],def:'moves closer'};
-CARDS.coming[0]={...CARDS.coming[0],def:'moving closer'};
-CARDS.came[0]={...CARDS.came[0],def:'moved closer'};
 /* </r92> */
+
+/* batch 11 cards: some, any, each, every, everything, either, neither, other, others (Axel, 16 Nov 2026) */
+PRON.BATCH11.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 12 cards: question words (Axel, 16 Nov 2026) */
+PRON.BATCH12.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 13 cards: joining words (Axel, 18 Nov 2026) */
+PRON.BATCH13.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 14 cards: time words (Axel, 18 Nov 2026) */
+PRON.BATCH14.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 15 cards: no, not, nor, without, almost, full, too (Axel, 2 Dec 2026) */
+PRON.BATCH15.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 16 cards: one, two, another, else, such (Axel, 2 Dec 2026) */
+PRON.BATCH16.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 17 cards: anyhow, anyway, even, may, maybe, should, sure (Axel, 3 Dec 2026) */
+PRON.BATCH17.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 18 cards: put, take and leave families (Axel, 6 Dec 2026) */
+PRON.BATCH18.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 19 cards: run and stand families (Axel, 6 Dec 2026) */
+PRON.BATCH19.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 20 cards: become and get families (Axel, 6 Dec 2026) */
+PRON.BATCH20.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
+/* batch 21 cards: let and like families (Axel, 6 Dec 2026) */
+PRON.BATCH21.forEach(c=>{ CARDS[c.word.toLowerCase()]=c.set; });
 
 const SAY={onto:'ontoo','on/to the opposite of right':'on or to the opposite of right'};
 
@@ -2181,7 +3283,29 @@ Before lunch we went to the park, and after lunch we came back. "Is Rex here now
 
 "Do you see the dogs?" Mia asked. "I saw them," said Sam. "Rex does tricks, and he is doing one now. He did a jump, and he has done it again. Have you seen it? He sees the ball. Don't run, Rex!" Many dogs came to eat. Most had more food than Rex. He had the least, but not much less. All of them ate, and none was left.
 
-"This ball is mine, and that one is yours," Mia said. "These shoes are new, but those are old." Sam can lift the box. A fish cannot walk, and I can't reach the top shelf. Rex could swim when he was little. "Could you help me?" Mia asked. "It will rain soon, so I won't go out. We shall see." Sam said he would come. "Would you like to play?"`;
+"This ball is mine, and that one is yours," Mia said. "These shoes are new, but those are old." Sam can lift the box. A fish cannot walk, and I can't reach the top shelf. Rex could swim when he was little. "Could you help me?" Mia asked. "It will rain soon, so I won't go out. We shall see." Sam said he would come. "Would you like to play?"
+
+Some birds sang. "Is there any milk?" Mia asked. Each child got a cup, and every cup was full. Everything was ready. "Take either cup," said Sam, "but neither cup is mine." Some sat, and others stood. "Use your other hand!"
+
+"Where is my hat?" Mia asked. "What is in the box? Who is there? Whose coat is this? Which cup is mine? Why did the ball fall? How do you make a cake? When is lunch?" "Call me when you are home," said Sam. "I don't know whether to go."
+
+"It is very wet," Mia said. "We stayed in because it rained, so Rex is cross. We can go out if it stops, but not unless it is dry. Rex is also wet. He is as big as me, and taller than you. Hurry, otherwise we will miss the sun!"
+
+"Say it again," said Sam. "Have you ever seen snow?" Mia had just got home. She came last, and last week she swam. "Wait until I come. Read while you wait. It is not dark yet."
+
+"No, there is no milk," said Sam. The box was full, and we were almost home. "I like tea without milk," Mia said. "Not red nor blue, but green. Rex is too wet, and I am too."
+
+One cat sat with two dogs. "Have another cake," said Mia, "or come another day. Ask someone else. Hurry, or else we will be late." Sam likes such games. It was such a big dog.
+
+It was cold, but we went anyway. Anyhow, we got home. Even the cat was wet, and the path was not even. "May I go out?" Mia asked. "You may, but it may rain," said Sam. "Maybe it will snow. You should take a coat." "Are you sure?"
+
+"Put the cup on the table," said Mia. She puts the ball there too, and Sam is putting his book down. "Take my hand," he said. Rex takes the ball and is taking it home. Mia took the last cake. "We leave at eight," said Sam. Rex leaves the room. "Are you leaving now?"
+
+"Run to the gate!" said Sam. Rex runs fast, and Mia is running too. We ran home. "Stand by the door," said Mia. The tree stands by the gate. Mia is standing by the stool, and Sam stood still.
+
+"Tadpoles become frogs," said Mia. Ice becomes water, and it is becoming dark. Sam became a teacher. "Did you get my letter?" Mia asked. Rex gets a treat, and Sam is getting a dog. We got a card.
+
+"Let the dog in," said Mia. Sam lets Rex in, and Mia is letting the cat out. "Let's go!" I like cake. Mia likes music, and Sam is liking the film. We liked the park.`;
 const TOLD_LIMIT = 4;
 const COLOURS=[["Cream","#FBF5E4"],["Butter","#FBF3C8"],["Peach","#FCE6D6"],["Rose","#F9E1E4"],["Lilac","#ECE4F5"],["Sky","#E1EDF8"],["Aqua","#DDF2EF"],["Mint","#E3F3DF"],["Stone","#EEEDE8"],["White","#FFFFFF"]];
 const GUIDE = {
@@ -3149,6 +4273,5 @@ render();
 openStart();
 requestAnimationFrame(t=>{ S.lastTick=t; frame(t); });
 </script>
-
 </body>
 </html>
