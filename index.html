@@ -3114,11 +3114,43 @@ const B23_ISNT=(()=>{ const p=FARP(86), b=p.box, cx=(b[0]+b[2])/2, cy=(b[1]+b[3]
   return THIRD_SCENE({lasso:false,target:[cx,cy],box:[b[0]-4,b[1],b[2]+4,b[3]],
     named:SPACEBOX(b[0]-4,b[1]-4,b[2]+4,b[3]+3)+gone+B15_X(cx,cy,9,1.5)}); })();
 
+/* ---- Round 2 (Axel, 6 Dec 2026): that's (2) and there's (2) get a time line, as in "That has broken" and "There's been a storm".
+   The "has" pattern of "been": something happens in the past (left, at the first clock); the clock travels to "now" and the red
+   stretch grows from that past time up to now; the past picture fades to faint and the result, still there now, appears under "now". */
+const B23_XB=30, B23_XN=76;
+const B23_BAND=(id,T,a,b)=>AN(id,T,'transform:scaleX(1)',`0%{transform:scaleX(0)}${a}%{transform:scaleX(0)}${b}%{transform:scaleX(1)}100%{transform:scaleX(1)}`,
+    `<rect x="${B23_XB}" y="31" width="${B23_XN-B23_XB}" height="10" rx="5" fill="#e8655f" stroke="#5b4a3a" stroke-width="2"/>`)
+  .replace('class="an" style="','class="an" style="transform-box:fill-box;transform-origin:0% 50%;');
+const B23_TO_FAINT=(t,inner)=>`<g><animate attributeName="opacity" values="1;.38" begin="${t}s" dur="0.5s" fill="freeze"/>${inner}</g>`;
+const B23_HAS_TL=(id,T,a,b,past,now)=>svg(AN_CALM+TIMELINE_CLOCKS([{x:B23_XN,kind:'now',h:5}])+FLOOR+B23_BAND(id+'b',T,a,b)+
+  MOVING_CLOCK(T,B23_XB,B23_XN,a,b)+B23_TO_FAINT(f2(T*a/100000),past)+SVG_FADE_IN(now,f2(T*b/100000),.3));
+
+/* a cup (red: "that", the thing meant), its feet on y 88; broken: the two halves lie tipped apart */
+const B23_CUP_L=x=>`<path d="M${x-8} 72 L${x+0.5} 72 L${x-1.5} 77 L${x+1} 81 L${x-1} 88 L${x-6} 88 Z" fill="#e8655f" stroke="#5b4a3a" stroke-width="2.2" stroke-linejoin="round"/>`;
+const B23_CUP_R=x=>`<path d="M${x+0.5} 72 L${x+8} 72 L${x+6} 88 L${x-1} 88 L${x+1} 81 L${x-1.5} 77 Z" fill="#e8655f" stroke="#5b4a3a" stroke-width="2.2" stroke-linejoin="round"/>`+
+  `<path d="M${x+7.4} 75.5 C ${x+13} 75.5, ${x+13} 83.5, ${x+6.5} 83.5" fill="none" stroke="#5b4a3a" stroke-width="2.2" stroke-linecap="round"/>`;
+const B23_BROKEN=x=>SHADOW(x,89,12)+`<g transform="rotate(-28 ${x-6} 88)">${B23_CUP_L(x)}</g><g transform="translate(3 0) rotate(26 ${x+6} 88)">${B23_CUP_R(x)}</g>`;
+const B23_BREAKING=(x,t)=>{ const tip=(ang,cx,dx)=>`<animateTransform attributeName="transform" type="rotate" values="0 ${cx} 88;${ang} ${cx} 88" calcMode="spline" keyTimes="0;1" keySplines="0.5 0 0.8 1" begin="${t}s" dur="0.4s" fill="freeze"/>`;
+  return SHADOW(x,89,10)+`<g>${tip(-28,x-6)}${B23_CUP_L(x)}</g>`+
+    `<g><animateTransform attributeName="transform" type="translate" values="0 0;3 0" begin="${t}s" dur="0.4s" fill="freeze"/><g>${tip(26,x+6)}${B23_CUP_R(x)}</g></g>`; };
+/* that's (2) = that has (broken): the whole cup cracks and falls apart in the past; it is still broken now */
+const B23_THAT_HAS2=B23_HAS_TL('b23t',2600,42,88,SMALL(B23_XB,1.35,B23_BREAKING(B23_XB,0.5)),`<g data-carrier="1.15">${SMALL(B23_XN-5,1.35,B23_BROKEN(B23_XN-5))}</g>`);
+
+/* the red spot ("there"), with a puddle on it after the storm */
+const B23_SPOT2=x=>`<ellipse cx="${x}" cy="86" rx="11" ry="3.6" fill="#f5b8b2" stroke="#d64541" stroke-width="1.8"/>`;
+const B23_PUDDLE=x=>`<ellipse cx="${x}" cy="86" rx="8" ry="2.4" fill="#8fb3cc" stroke="#5f84a0" stroke-width="1.4"/>`;
+/* there's (2) = there has (been a storm): in the past a storm cloud rains over the red spot and leaves a puddle; now the spot still has
+   its puddle and the sky is clear */
+const B23_THERE_HAS2=(()=>{ const x=B23_XB;
+  const storm=SVG_FADE_IN(CLOUD13(x,52,'plain'),0.1,.3)+RAIN13(x,52,'plain',0.35);
+  const past=B23_SPOT2(x)+SVG_FADE_IN(B23_PUDDLE(x),1.0,.6)+storm;
+  return B23_HAS_TL('b23h',3000,58,90,past,`<g data-carrier="1.15">${B23_SPOT2(B23_XN)+B23_PUDDLE(B23_XN)}</g>`); })();
+
 const BATCH23_CARDS=[
   {word:"he's", set:[{from:'is',def:'he is'},{from:'has',def:'he has'}]},
   {word:"she's", set:[{from:'is',def:'she is',svg:B23_SHE_IS},{from:'has',def:'she has',svg:B23_SHE_HAS}]},
-  {word:"that's", set:[{from:'that',def:'that is',svg:B23_THAT_IS,anim:1700},{from:'that',def:'that has',svg:B23_THAT_HAS,anim:1900}]},
-  {word:"there's", set:[{from:'there',def:'there is',make:B23_THERE_IS,anim:700},{from:'there',def:'there has',make:B23_THERE_HAS,anim:700}]},
+  {word:"that's", set:[{from:'that',def:'that is',svg:B23_THAT_IS,anim:1700},{def:'that has',svg:B23_THAT_HAS2,anim:2900,defAt:2900}]},
+  {word:"there's", set:[{from:'there',def:'there is',make:B23_THERE_IS,anim:700},{def:'there has',svg:B23_THERE_HAS2,anim:3300,defAt:3300}]},
   {word:"who's", set:[{from:'who',def:'who is',svg:B23_WHO_IS},{from:'who',def:'who has',svg:B23_WHO_HAS}]},
   {word:"we're", set:[{from:'we',def:'we are',make:B23_WERE}]},
   {word:"they're", set:[{from:'are',i:1,def:'they are'}]},
