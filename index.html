@@ -178,6 +178,7 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
     <span class="pills">
       <button class="pill cog" id="voiceBtn" aria-pressed="false" aria-label="Voice off" title="Voice off (V)"></button>
       <button class="pill cog" id="micBtn" aria-pressed="false" aria-label="Listening off" title="Listen for the reader (L)"></button>
+      <button class="pill cog dictbtn" id="dictBtn" aria-label="Dictionary" title="Dictionary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 10.5h6"/></svg><span>Dictionary</span></button>
       <button class="pill info" id="infoBtn" aria-label="Instructions" title="Instructions">i</button>
       <button class="pill cog" id="helperBtn" aria-expanded="false" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="dot" id="dot" hidden></span></button>
     </span>
@@ -217,6 +218,140 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
   </div>
 </div>
 
+<!-- <dict> -->
+<style>/* SweepReader dictionary (added 8 Dec 2026): a full-screen word book with look-up, groups, A to Z and the animated cards */
+.pill.dictbtn{display:inline-flex;align-items:center;gap:6px}
+.pill.dictbtn svg{flex:none}
+.dict-ov{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;font-family:var(--f);color:var(--fg)}
+.dict-ov[hidden]{display:none}
+.dict-top{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) max(16px,4vw) 10px;border-bottom:1px solid var(--line);background:var(--paper)}
+.dict-top h2{margin:0;font-size:1.25rem;font-weight:500;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dict-top h2 svg{color:#d64541}
+.dict-search{flex:1;min-width:0;position:relative;max-width:560px}
+.dict-search input{width:100%;font:inherit;font-size:1.05rem;padding:10px 14px 10px 40px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);outline:none}
+.dict-search input:focus{border-color:#d64541;box-shadow:0 0 0 3px color-mix(in srgb,#d64541 18%,transparent)}
+.dict-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.dict-x{margin-left:auto}
+.dict-filters{display:flex;gap:8px;overflow-x:auto;padding:12px max(16px,4vw) 4px;scrollbar-width:none}
+.dict-filters::-webkit-scrollbar{display:none}
+.dict-filters button{flex:none;border:1.5px solid var(--line);background:var(--paper);color:var(--fg);border-radius:999px;padding:6px 12px;font:inherit;font-size:.86rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.dict-filters button i{width:9px;height:9px;border-radius:50%;background:var(--g,#999);flex:none}
+.dict-filters button[aria-pressed="true"]{border-color:var(--g,var(--fg));background:color-mix(in srgb,var(--g,#000) 10%,var(--paper));font-weight:500}
+.dict-filters button small{color:var(--muted);font-size:.78rem}
+.dict-az{display:flex;flex-wrap:wrap;gap:2px;padding:6px max(16px,4vw) 8px}
+.dict-az button{border:0;background:none;font:inherit;font-weight:500;font-size:.95rem;width:30px;height:32px;border-radius:8px;color:var(--fg);cursor:pointer}
+.dict-az button:hover,.dict-az button:focus-visible{background:var(--paper);color:#d64541}
+.dict-az button:disabled{color:var(--line);cursor:default;background:none}
+.dict-list{flex:1;overflow-y:auto;padding:4px max(16px,4vw) 40px;scroll-padding-top:8px}
+.dict-letter{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px;border-bottom:1.5px solid var(--fg);padding-bottom:2px}
+.dict-letter b{font-size:1.9rem;font-weight:600;color:#d64541;line-height:1}
+.dict-letter span{color:var(--muted);font-size:.85rem}
+.dict-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.dict-tile{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:8px 12px 8px 8px;font:inherit;color:var(--fg);cursor:pointer;min-height:92px}
+.dict-tile:hover{border-color:color-mix(in srgb,#d64541 50%,var(--line))}
+.dict-tile:focus-visible{outline:3px solid color-mix(in srgb,#d64541 40%,transparent);outline-offset:1px}
+.dict-th{width:76px;height:76px;border-radius:10px;background:var(--sheet);overflow:hidden}
+.dict-th svg{width:100%;height:100%;display:block}
+.dict-tw{font-size:1.3rem;font-weight:500;line-height:1.15;display:block}
+.dict-td{color:var(--muted);font-size:.88rem;line-height:1.3;display:block;margin-top:2px}
+.dict-tn{display:inline-block;margin-top:5px;font-size:.72rem;color:#d64541;border:1px solid color-mix(in srgb,#d64541 45%,transparent);border-radius:999px;padding:0 7px}
+.dict-none{color:var(--muted);padding:40px 0;text-align:center;font-size:1rem}
+/* entry */
+.dict-entry{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto}
+.dict-entry[hidden]{display:none}
+.dict-enav{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) max(16px,4vw) 10px;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:1}
+.dict-enav .sp{flex:1}
+.dict-body{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,1fr);gap:clamp(18px,4vw,48px);padding:clamp(18px,4vw,40px) max(16px,4vw) 48px;max-width:1100px;width:100%;margin:0 auto;align-items:start}
+.dict-pic{background:var(--sheet);border-radius:22px;aspect-ratio:1;box-shadow:0 6px 0 color-mix(in srgb,var(--fg) 12%,transparent);position:relative;cursor:pointer;overflow:visible}
+.dict-pic svg{width:100%;height:100%;display:block}
+.dict-pic .again{position:absolute;right:10px;bottom:10px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;color:var(--muted);cursor:pointer}
+.dict-word{font-size:clamp(2.3rem,6vw,3.4rem);font-weight:600;line-height:1;margin:0}
+.dict-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 18px}
+.dict-tag{font-size:.78rem;font-weight:500;color:var(--g);border:1.5px solid var(--g);border-radius:999px;padding:1px 9px}
+.dict-from{font-size:.86rem;color:var(--muted)}
+.dict-from button,.dict-fam button{font:inherit;border:0;background:none;color:var(--fg);font-weight:600;padding:0 2px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.dict-senses{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.dict-senses button{border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px 5px 6px;font:inherit;font-size:.88rem;color:var(--fg);cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.dict-senses button b{width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--fg);display:inline-flex;align-items:center;justify-content:center;font-size:.78rem}
+.dict-senses button[aria-pressed="true"]{border-color:#d64541}
+.dict-senses button[aria-pressed="true"] b{background:#d64541;color:#fff}
+.dict-def{font-size:clamp(1.4rem,3.4vw,1.9rem);font-weight:500;line-height:1.2;margin:0 0 18px}
+.dict-sent{display:grid;gap:8px;margin:0 0 22px;font-size:1.1rem;line-height:1.45}
+.dict-sent p{margin:0}
+.dict-sent .s2{color:var(--muted)}
+.dict-sent .s2::before{content:"= ";color:#d64541;font-weight:600}
+.dict-sent mark{background:color-mix(in srgb,#e8655f 26%,transparent);color:var(--fg);border-radius:4px;padding:0 3px}
+.dict-acts{display:flex;gap:8px;flex-wrap:wrap}
+.dict-fam{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:.92rem;color:var(--muted);line-height:1.9}
+.dict-fam button[aria-current="true"]{color:#d64541;text-decoration:none}
+@media (max-width:560px){.pill.dictbtn span{display:none}.pill.dictbtn{padding:4px 9px}}
+@media (max-width:720px){
+  .dict-top{flex-wrap:wrap}.dict-search{order:3;flex-basis:100%;max-width:none}
+  .dict-body{grid-template-columns:1fr}.dict-pic{max-width:420px;width:100%;margin:0 auto}
+  .dict-grid{grid-template-columns:1fr}
+}
+
+/* About these words */
+.dict-about-btn{white-space:nowrap}
+.dict-art{max-width:720px;margin:0 auto;padding:clamp(18px,4vw,40px) max(16px,4vw) 60px;font-size:1.02rem;line-height:1.6}
+.dict-art h2{font-size:clamp(1.8rem,5vw,2.4rem);font-weight:600;line-height:1.1;margin:0 0 12px}
+.dict-art .lead{font-size:1.15rem;color:var(--muted)}
+.dict-art h3{font-size:1.2rem;font-weight:600;margin:28px 0 6px}
+.dict-art p{margin:0 0 12px}
+.dict-art i{font-style:normal;font-weight:600;color:#d64541}
+.dict-meta .dolchmark,.dict-art .dolchmark{font-size:.72rem;font-weight:600;color:#fff;background:#8a7a68;border-radius:99px;padding:1px 7px}
+.dict-art ol.steps{padding-left:22px}.dict-art ol.steps li{margin:0 0 6px}
+.dict-art .note{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:28px}
+.dict-art .note i{font-style:italic;font-weight:400;color:inherit}
+.dict-book{margin:18px 0 8px}
+.dict-book .pg{background:#fff;color:#2b2420;border:1px solid var(--line);border-radius:6px;box-shadow:6px 6px 0 color-mix(in srgb,var(--fg) 7%,transparent);padding:22px 24px;font-family:Georgia,"Times New Roman",serif;font-size:1.05rem;line-height:1.65}
+.dict-book .pg p{margin:0 0 8px;text-indent:1.2em}.dict-book .pg p:first-child{text-indent:0}
+.dict-book mark.trig{background:#f6cdc8;color:inherit;border-radius:3px;padding:0 2px}
+.dict-book figcaption{margin-top:12px;font-size:.92rem;color:var(--muted)}
+.dict-book figcaption b{display:block;font-size:2.6rem;line-height:1;color:#d64541;font-weight:600;margin-bottom:4px}
+@media (max-width:560px){.dict-about-btn{font-size:.82rem;padding-inline:6px}}
+.dict-art ul.kinds{padding-left:22px}.dict-art ul.kinds li{margin:0 0 6px}
+.dict-art table.ovl{border-collapse:collapse;font-size:.92rem;margin:6px 0 4px;width:100%;max-width:440px}
+.dict-art table.ovl th{text-align:left;font-weight:600;font-size:.8rem;color:var(--muted);border-bottom:1.5px solid var(--fg);padding:4px 10px 4px 0}
+.dict-art table.ovl td{padding:4px 10px 4px 0;border-bottom:1px solid var(--line)}
+.dict-art table.ovl th+th,.dict-art table.ovl td+td{text-align:right}
+.dict-art table.ovl tr.tot td{font-weight:600;border-bottom:0}
+
+/* About SweepReader (8 Dec 2026): how to use the app, and why */
+.wel-ov{z-index:21}
+.wel-scroll{flex:1;overflow-y:auto}
+.linkish.wel-link{font:inherit;font-size:.92rem;background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}
+.linkish.wel-link:hover{color:var(--fg)}
+.wel-art h4{font-size:1.05rem;font-weight:600;margin:18px 0 4px}
+.wel-art b{font-weight:600}
+.wel-art em{font-style:italic}
+.wel-art ul.around{padding-left:22px}.wel-art ul.around li{margin:0 0 6px}
+.wel-art .wq{margin:4px 0 22px;padding:12px 18px;border-left:5px solid #d64541;background:var(--paper);border-radius:0 12px 12px 0}
+.wel-art .wq p{margin:0;font-style:italic;font-size:1.08rem}
+.wel-art .wq cite{display:block;margin-top:6px;font-style:normal;font-size:.85rem;color:var(--muted)}
+.wel-art .wstep{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 18px 6px;margin:22px 0}
+.wel-art .wstep h3{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.wel-art .wn{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#d64541;color:#fff;font-size:1rem;font-weight:600;align-items:center;justify-content:center;flex:none}
+</style>
+<div class="dict-ov" id="dict" hidden role="dialog" aria-modal="true" aria-label="Dictionary">
+  <div class="dict-top"><h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 10.5h6"/></svg>Dictionary</h2><label class="dict-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dictQ" type="search" placeholder="Look up a word or a meaning" aria-label="Look up a word or a meaning" autocomplete="off" spellcheck="false"></label><button class="ghost dict-about-btn" id="dictAboutBtn">About these words</button><button class="ghost dict-x" id="dictClose">Close</button></div>
+  <div class="dict-filters" id="dictFilters" role="group" aria-label="Word groups"></div>
+  <nav class="dict-az" id="dictAZ" aria-label="A to Z"></nav>
+  <div class="dict-list" id="dictList"></div>
+  <section class="dict-entry" id="dictEntry" hidden aria-label="Word">
+    <div class="dict-enav"><button class="ghost" id="dictBack">‹ All words</button><span class="sp"></span><button class="ghost" id="dictPrev" aria-label="Previous word">‹ Previous</button><button class="ghost" id="dictNext" aria-label="Next word">Next ›</button></div>
+    <div class="dict-body"><div class="dict-pic" id="dictPic" title="Play again"><div class="holder" style="width:100%;height:100%"></div></div><div id="dictText"></div></div>
+  </section>
+  <section class="dict-entry dict-about" id="dictAbout" hidden aria-label="About these words">
+    <div class="dict-enav"><button class="ghost" id="dictAboutBack">‹ All words</button></div>
+    <article class="dict-art"><h2>Small words, big pictures</h2><p class="lead">Most of the words on a page are small, abstract words: <i>the</i>, <i>of</i>, <i>and</i>, <i>to</i>, <i>was</i>. A reader can picture a horse or a house. Nobody can picture <i>the</i>. This dictionary gives each of these words a picture, a meaning in plain words, and a sentence to test the meaning in.</p><h3>The three parts of a word</h3><p>In the Davis approach every word has three parts: <b>what it looks like</b> (its letters, in order), <b>what it sounds like</b>, and <b>what it means</b>. A word is mastered when all three are joined up, so that seeing the word brings its sound and its meaning with it, straight away.</p><p>Most reading teaching works on the first two: the letters and the sounds. Picture thinkers need the third part most of all. Without the meaning, a word is only a row of letters.</p><h3>Why picture thinkers trip over these words</h3><p>Ron Davis, who was dyslexic himself, saw that many dyslexic people think mainly in pictures, not in words. Picture thinking is fast and creative, and it works well for words such as <i>cat</i>, <i>tree</i> or <i>jump</i>. It finds nothing to hold on to in words such as <i>of</i>, <i>the</i> or <i>which</i>.</p><p>Davis called these <b>trigger words</b>. When a picture thinker meets one and no picture comes, the result is a blank, then confusion. The confusion can bring on what Davis calls <b>disorientation</b>: letters seem to move, words are skipped, swapped or guessed, and the meaning of the sentence is lost. This happens in the middle of ordinary, easy text, because these words are everywhere. Many neurodivergent learners, and dyslexic learners above all, meet it every day.</p><p>A clear mental image for each trigger word removes the blank. The word stops being a trigger and becomes a word like any other.</p><h3>The words that fill every page</h3><p>Teachers often call these <b>high-frequency words</b>, or sight words. The best-known list is the <b>Dolch list</b> of 220 words, drawn up by Edward W. Dolch in the 1930s from children’s books. Dolch estimated that his words make up between half and three quarters of the words in school books, library books, newspapers and magazines.</p><p>The two lists overlap a great deal: <b>121 of the 217 trigger words are on the Dolch list</b>. They are marked <span class="dolchmark">Dolch</span> in this dictionary. The difference is in the approach. Sight-word teaching asks children to remember what a word looks like. Davis asks for its meaning, so that the word can be pictured, not only recognised.</p><figure class="dict-book"><div class="pg"><p>Once <mark class="trig">upon</mark> <mark class="trig">a</mark> time <mark class="trig">there</mark> <mark class="trig">were</mark> four little Rabbits, <mark class="trig">and</mark> <mark class="trig">their</mark> names <mark class="trig">were</mark>—Flopsy, Mopsy, Cotton-tail, <mark class="trig">and</mark> Peter. <mark class="trig">They</mark> lived <mark class="trig">with</mark> <mark class="trig">their</mark> Mother <mark class="trig">in</mark> <mark class="trig">a</mark> sand-bank, underneath <mark class="trig">the</mark> root <mark class="trig">of</mark> <mark class="trig">a</mark> <mark class="trig">very</mark> big fir-tree.</p><p>‘<mark class="trig">Now</mark>, <mark class="trig">my</mark> dears,’ said old Mrs. Rabbit <mark class="trig">one</mark> morning, ‘<mark class="trig">you</mark> <mark class="trig">may</mark> <mark class="trig">go</mark> <mark class="trig">into</mark> <mark class="trig">the</mark> fields <mark class="trig">or</mark> <mark class="trig">down</mark> <mark class="trig">the</mark> lane, <mark class="trig">but</mark> <mark class="trig">don’t</mark> <mark class="trig">go</mark> <mark class="trig">into</mark> Mr. McGregor’s garden: <mark class="trig">your</mark> Father <mark class="trig">had</mark> <mark class="trig">an</mark> accident <mark class="trig">there</mark>; <mark class="trig">he</mark> <mark class="trig">was</mark> <mark class="trig">put</mark> <mark class="trig">in</mark> <mark class="trig">a</mark> pie <mark class="trig">by</mark> Mrs. McGregor.’</p><p>‘<mark class="trig">Now</mark> <mark class="trig">run</mark> along, <mark class="trig">and</mark> <mark class="trig">don’t</mark> <mark class="trig">get</mark> <mark class="trig">into</mark> mischief. <mark class="trig">I</mark> <mark class="trig">am</mark> <mark class="trig">going</mark> <mark class="trig">out</mark>.’</p><p><mark class="trig">Then</mark> old Mrs. Rabbit <mark class="trig">took</mark> <mark class="trig">a</mark> basket <mark class="trig">and</mark> <mark class="trig">her</mark> umbrella, <mark class="trig">and</mark> <mark class="trig">went</mark> <mark class="trig">through</mark> <mark class="trig">the</mark> wood <mark class="trig">to</mark> <mark class="trig">the</mark> baker’s. <mark class="trig">She</mark> bought <mark class="trig">a</mark> loaf <mark class="trig">of</mark> brown bread <mark class="trig">and</mark> five currant buns.</p><p>Flopsy, Mopsy, <mark class="trig">and</mark> Cotton-tail, <mark class="trig">who</mark> <mark class="trig">were</mark> good little bunnies, <mark class="trig">went</mark> <mark class="trig">down</mark> <mark class="trig">the</mark> lane <mark class="trig">to</mark> gather blackberries; <mark class="trig">but</mark> Peter, <mark class="trig">who</mark> <mark class="trig">was</mark> <mark class="trig">very</mark> naughty, <mark class="trig">ran</mark> straight <mark class="trig">away</mark> <mark class="trig">to</mark> Mr. McGregor’s garden, <mark class="trig">and</mark> squeezed <mark class="trig">under</mark> <mark class="trig">the</mark> gate! First <mark class="trig">he</mark> ate <mark class="trig">some</mark> lettuces <mark class="trig">and</mark> <mark class="trig">some</mark> French beans; <mark class="trig">and</mark> <mark class="trig">then</mark> <mark class="trig">he</mark> ate <mark class="trig">some</mark> radishes; <mark class="trig">and</mark> <mark class="trig">then</mark>, feeling rather sick, <mark class="trig">he</mark> <mark class="trig">went</mark> <mark class="trig">to</mark> look <mark class="trig">for</mark> <mark class="trig">some</mark> parsley.</p></div><figcaption><b>56%</b>99 of the 177 words on this page are trigger words (marked). The Tale of Peter Rabbit, Beatrix Potter (1902).</figcaption></figure><h3>How far the two lists overlap</h3><p><b>121 words are on both lists</b>: 56% of the 217 trigger words, and 55% of the 220 Dolch words. That leaves 96 words that are trigger words only, and 99 that are Dolch words only.</p><p><b>The shared core</b> is the commonest words of all: <i>a</i>, <i>the</i>, <i>and</i>, <i>of</i>, <i>to</i>, <i>in</i>, <i>is</i>, <i>it</i>, <i>was</i>, <i>he</i>, <i>she</i>, <i>they</i>, <i>you</i>, <i>this</i>, <i>that</i>, <i>what</i>, <i>where</i>, <i>when</i>, <i>but</i>, <i>if</i>, <i>so</i>, <i>not</i>. Words for people and pointing, and question words, are almost all on both lists.</p><p><b>Trigger words that are not on the Dolch list</b> are of three kinds:</p><ul class="kinds"><li><b>More abstract words</b>, mostly for joining and comparing: <i>unless</i>, <i>whether</i>, <i>than</i>, <i>either</i>, <i>neither</i>, <i>nor</i>, <i>until</i>, <i>while</i>, <i>yet</i>, <i>same</i>, <i>such</i>, <i>more</i>, <i>less</i>.</li><li><b>Every form of a verb.</b> Davis covers whole families, such as <i>stand</i>, <i>stands</i>, <i>standing</i>, <i>stood</i>; Dolch has only some forms.</li><li><b>Short forms</b>, such as <i>can’t</i>, <i>won’t</i>, <i>he’s</i> and <i>they’re</i>. Of these, only <i>don’t</i> is on the Dolch list.</li></ul><p><b>Dolch words that are not trigger words</b> are mostly easy to picture: colours (<i>red</i>, <i>yellow</i>), numbers (<i>three</i>, <i>seven</i>), actions (<i>jump</i>, <i>eat</i>, <i>sleep</i>) and describing words (<i>big</i>, <i>hot</i>, <i>funny</i>). This shows the difference between the lists. Dolch chose words because they are frequent. Davis chose them because they have no picture. A picture thinker usually learns <i>yellow</i> or <i>jump</i> easily, and stumbles on <i>of</i> or <i>whether</i>.</p><table class="ovl"><thead><tr><th>Word group</th><th>On both lists</th><th>Trigger words</th></tr></thead><tbody><tr><td>Place and direction</td><td>18</td><td>25</td></tr><tr><td>Time</td><td>10</td><td>16</td></tr><tr><td>Amount and comparing</td><td>11</td><td>27</td></tr><tr><td>People and pointing</td><td>25</td><td>30</td></tr><tr><td>Doing words</td><td>38</td><td>77</td></tr><tr><td>Joining words</td><td>10</td><td>19</td></tr><tr><td>Questions</td><td>6</td><td>8</td></tr><tr><td>Yes and no</td><td>2</td><td>2</td></tr><tr><td>Short forms</td><td>1</td><td>13</td></tr><tr class="tot"><td>All</td><td>121</td><td>217</td></tr></tbody></table><h3>Going further: Davis Symbol Mastery with clay</h3><p>This dictionary is a support. It does not take the place of <b>Davis Symbol Mastery</b>, in which the learner masters each word with clay:</p><ol class="steps"><li>Look up the word and talk through its meanings, one at a time.</li><li>Make a clay model of the meaning: a small scene that shows what the word means.</li><li>Make the letters of the word in clay and put them with the model.</li><li>Touch and look at the model, say the word and its meaning, and use the word in sentences of their own, until it is clear.</li></ol><p>The pictures in this book are one way of showing each meaning. A model the learner makes with their own hands, from their own idea, goes much deeper. In Davis programmes this work is guided by a trained Davis Facilitator.</p><h3>Discovery, creativity and mastery</h3><p>Learners do not master a word by being told what it means. They master it by finding the meaning out, then making something that shows it. Working out what <i>through</i> means, then shaping a tunnel and a ball that passes through it, is discovery and creation at once.</p><p>Each new word is tied to things the learner already knows and has already pictured: a table, a ball, a friend, a walk to the gate. The meaning is rooted in the learner’s own experience, not laid on top of it, so it stays. Davis describes mastery as the point where a word becomes part of the person’s own thinking, and can be used without effort.</p><p>Use the pictures and sentences here as starting points. Ask the learner what they see, what they would make, and what sentence they would say. Their answers are the real dictionary.</p><p class="note">Davis®, Davis Symbol Mastery® and Davis Facilitator are trademarks of Ronald D. Davis. Davis’s ideas are set out in <i>The Gift of Dyslexia</i> (Ronald D. Davis). The Dolch figures are from E. W. Dolch, <i>Problems in Reading</i> (1948), and “A Basic Sight Vocabulary” (1936). The trigger-word list is the Davis list of 216 words, with <i>under</i> added for SweepReader.</p></article>
+  </section>
+</div>
+<div class="dict-ov wel-ov" id="welcome" hidden role="dialog" aria-modal="true" aria-label="About SweepReader">
+  <div class="dict-top"><h2>About SweepReader</h2><button class="ghost dict-x" id="welClose">Close</button></div>
+  <div class="wel-scroll" id="welScroll"><article class="dict-art wel-art"><h2>Welcome to SweepReader</h2><blockquote class="wq"><p>“The words of the language, as they are written or spoken, do not seem to play any role in my mechanism of thought.”</p><cite>Albert Einstein</cite></blockquote><h3>What SweepReader is</h3><p>SweepReader is designed for budding readers who think like Albert Einstein.</p><p>It provides a complementary alternative to sounding out using phonics, by turning the three Davis® reading exercises into one calm, simple app. It trains the eyes to move through each word from left to right, helps the reader recognise words with certainty instead of guessing, and finally joins reading to meaning, so that the words on the page become meaningful pictures in the mind.</p><p>It also gives every trigger word (the small, abstract words such as <i>of</i>, <i>the</i> and <i>which</i> that have no picture of their own) a meaning card, one tap away.</p><p>The goal is not to finish the app. The goal is a reader who reads easily, understands fully, and starts reading for pleasure.</p><h3>Why it works this way</h3><h4>Image thinkers tend to see the whole word at once</h4><p>Many dyslexic learners take in the world holistically. Look at a tree in the park and you don’t scan it leaf by leaf from left to right: you simply see the whole tree. A dyslexic tends to look at a written word in the same way, taking in its overall shape all at once.</p><p>That works well for trees. It doesn’t work as well for words. A word read by its shape is a guess, and a reader who is always guessing will experience more confusion and uncertainty. Without that feeling of certainty, confidence in reading suffers.</p><h4>Letters need to arrive in order</h4><p>A computer only makes sense of data that arrives in the right sequence. The reading process is based on the same principle, for dyslexic and non-dyslexic readers alike: the letters need to be taken in in the order they were written, from left to right. SweepReader’s sweep and reveal are built to train exactly that eye movement.</p><h4>Slow and easy beats hard work</h4><p>The exercises also clear away old habits that can get in the way: rushing, trying too hard (concentrating), and sounding words out – which works well for neurotypical readers, but not so well for neurodivergent readers. That’s why the start screen says <b>Go s-l-o-w and easy</b> and <b>No sounding out</b>. Going slowly and easily is what makes the work easy.</p><h4>Reading means understanding</h4><p>Recognising a group of letters as words is only the first half. In English, each thought is set off by certain punctuation marks, which could be referred to as “stop signs”. Stopping at each stop sign to picture (or feel) what was just read turns a row of recognised words into meaning. That is the third exercise, and the real purpose of reading.</p><h4>Tricky words need a picture too</h4><p>Words like <i>cat</i> or <i>jump</i> bring a picture with them. Words like <i>of</i>, <i>the</i> and <i>whether</i> don’t translate as easily into a mental picture, but they fill about half of every page. When a picture thinker meets one and no picture comes, the result can be a blank, then confusion. Each trigger word in SweepReader has a card with a picture and a meaning in plain words, so the blank can be filled straight away. (See <b>Dictionary → About these words</b> for more.)</p><h3>Finding your way around</h3><ul class="around"><li><b>Exercise menu</b> (top bar): choose 1 · Spell-Reading, 2 · Sweep-Sweep-Spell or 3 · Picture-at-Punctuation. Work through them in order.</li><li><b>i</b> (Instructions): the purpose, what to say to the learner, the controls and what to watch for, for each exercise.</li><li><b>Voice</b> and <b>Listening</b>: the voice can say words and meanings aloud; with listening on, the app waits to hear the learner say the word before it says it for them.</li><li><b>Dictionary</b>: every trigger word, with its animated card, meanings and example sentences.</li><li><b>Settings</b> (gear): reading view (two cards, like the paper method, or highlighter), text size, page colour, speeds, trigger-word support, and <b>Change the reading text</b> to paste in your own text.</li></ul><p>On a phone or tablet, tap the text. On a computer, use the arrow keys (listed under <b>i</b> for each exercise).</p><section class="wstep"><h3><span class="wn">1</span>Step 1: Spell-Reading</h3><p><b>Purpose:</b> train left-to-right eye movement and the recognition of letter groups as words. Understanding is not the focus yet.</p><p><b>How it works:</b> each word is revealed one letter at a time (→ reveals the next letter). The learner names the letters as they appear, using letter names rather than their sounds. This is for simplicity, because each letter only has one name, while it can have multiple sounds, and some shared with other letters. Then you, or the voice, say the word, and the learner says it back while looking at it. If the learner suddenly knows the word after spelling it, they can say it straight away, but in order to avoid performance pressure this should not be the expectation.</p><p><b>Watch for:</b> a letter swapped, missed or changed; the head moving closer to the screen; hesitation, speeding up, slowing down or a flat voice; rubbing the neck, fidgeting or a wrinkled brow.</p><p><b>Move on:</b> to Sweep-Sweep-Spell when the learner recognises most of the words on their own.</p></section><section class="wstep"><h3><span class="wn">2</span>Step 2: Sweep-Sweep-Spell</h3><p><b>Purpose:</b> keep training left-to-right eye movement and word recognition, while the learner takes more control. Understanding is still not the goal.</p><p><b>How it works:</b> the learner moves on one word at a time (→). They let their eyes sweep over the word as its letters are revealed, without naming the letters. If the word doesn’t just come out of their mouth, they sweep it again slower (←). If it still doesn’t, they spell it (← again) and you or the voice say the word, which they repeat while looking at it. If the word comes to them while spelling, they finish spelling before saying it.</p><p><b>Move on:</b> to step 3 (Picture-at-Punctuation) when the learner can recognise almost every word at their reading level.</p></section><section class="wstep"><h3><span class="wn">3</span>Step 3: Picture-at-Punctuation</h3><p><b>Purpose:</b> understanding what is read. The goal is full and accurate comprehension.</p><p><b>How it works:</b> this adds one step to Sweep-Sweep-Spell. The learner reads up to the next stop sign (full stop, comma, question or exclamation mark, colon, semicolon, dash or bracket) and stops. The app asks <b>What do you see?</b> If the phrase can’t be pictured (such as <i>Once upon a time</i>), the question can be <b>What do you feel?</b> or <b>What does that mean to you?</b></p><p>The <b>stop chart</b> at the bottom of the screen shows the stop signs; turn on <b>Red stop signs</b> in Settings to colour them red in the text while the learner gets used to them.</p><p><b>Watch for:</b> words the learner doesn’t know, or trigger words that cause confusion. If the word is a trigger word, it will be underlined and the reader can tap on it to open its meaning card. This can prompt an exploration into the meaning of that word. Discuss the word, and if the word card provided does not clear up the confusion, look it up together because trigger words can have more than ten slightly different definitions. The app provides 1 to 3 of the most common definitions, but if the confusion persists, we recommend using the Davis Symbol Mastery procedure for those words as soon as you reasonably can. These procedures are explained in the best-selling book <em>The Gift of Dyslexia</em>.</p><p><b>When you’re done:</b> at some point the learner starts reading things simply because they’re interesting. That’s the sign your job is done. Coach only if asked, and encourage Davis Symbol Mastery for any word that still causes confusion.</p></section><h3>Trigger-word cards</h3><p>Trigger words with a card are underlined. Tap one (or press ↑ when the sweep is on it) and its card opens: the word, a picture representing its most common meaning, along with the definition in plain words. Pictures with movement play once and end on a still picture that shows the idea on its own. Some words have more than one card for very different meanings; tap again for the next one.</p><p>The learner decides when they need a card: the sweep never stops on trigger words by itself. Cards can be hidden by switching off the <b>Trigger-word support</b> in Settings.</p><p>The cards are a support, not a substitute. The deepest learning comes from Davis Symbol Mastery, where the learner models each word’s meaning in clay with their own hands.</p><p class="note">Davis® and Davis Symbol Mastery® are trademarks of Ronald D. Davis. The three reading exercises are described in the Davis® Mastery for Dyslexia client manual, “Three Steps to Easier Reading” © Davis Dyslexia Association International.</p></article></div>
+</div>
+<!-- </dict> -->
 <div id="cards" aria-hidden="true"></div>
 
 <div class="shade" id="shade" hidden></div>
@@ -306,6 +441,7 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
     <div class="slow">Go s-l-o-w and easy.</div>
     <div class="muted">Check orientation. No sounding out.</div>
     <button class="b main" id="startGo">Start<span class="k">Enter</span></button>
+    <button class="linkish wel-link" data-welcome>About SweepReader: how to use it, and why</button>
   </div>
 </div>
 
@@ -1910,6 +2046,42 @@ const THE3=(()=>{ const T=3600, s=.62, xp=16, xn=64, t0=0.95, t1=1.95, f=n=>(+n)
     FADE_IN6(`<path d="M44 57 Q 50 76, 74 82" fill="none" stroke="#8a7a68" stroke-width="2" stroke-dasharray="3.5 3.5" stroke-linecap="round"/>`,3.1)+
     ARR6('the3',39,49,4.2,-1,3.4)); })();
 SETC(BATCH8_CARDS,'the',1,{def:'that one I mentioned',svg:THE3,anim:3700});
+
+/* ---- Round 94 (Axel, 8 Dec 2026, from his drawn reference): the will family.
+   will, shall, won't: the person at "now" thinks ahead. First a thought bubble is drawn from the person's head out into the
+   future (four small circles, then a big rounded bubble round the place ahead of "now"); only then does the clock roll
+   along the time line to the future. Inside the bubble the same person does (will, shall) or does not do (won't) the lift.
+   Both figures are red throughout, so it reads as one person, now and later (no blue person, no faint copy). */
+const WB={x0:42,y0:42,x1:97,y1:93,r:12};                  /* the big bubble round the future place */
+const WILL_BUBBLE=(t=0.2)=>{
+  const dots=[[23.5,44.5,1.5],[28.5,44,1.9],[33.5,43.6,2.3],[38.6,43.4,2.7]];
+  const pop=(c,i)=>`<g opacity="0"><animate attributeName="opacity" values="0;1" begin="${(t+i*0.14).toFixed(2)}s" dur="0.12s" fill="freeze"/>`+
+    `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="#fffdf8" stroke="#5b4a3a" stroke-width="1.6"/></g>`;
+  const tb=(t+dots.length*0.14).toFixed(2), {x0,y0,x1,y1,r}=WB;
+  /* the bubble's outline is drawn in, round from the dots, with a light fill fading in behind it */
+  const outline=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="${r}" fill="#fffdf8" fill-opacity="0" stroke="#5b4a3a" stroke-width="2.2" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100">`+
+    `<animate attributeName="stroke-dashoffset" values="100;0" begin="${tb}s" dur="0.55s" fill="freeze"/>`+
+    `<animate attributeName="fill-opacity" values="0;.55" begin="${tb}s" dur="0.55s" fill="freeze"/></rect>`;
+  return dots.map(pop).join('')+outline; };
+/* the frame: time line, red person at "now", the bubble, then the clock rolls (c0 to c1 s), then the scene appears in the bubble */
+const WILL_FRAME=(T,c0,c1,scene,sceneAt,extra='')=>svg(AN_CALM+TIMELINE_CLOCKS([{x:FUT_N,kind:'now'}])+FLOOR+
+  SMALL(FUT_N,.62,FIG({x:FUT_N,red:true}))+WILL_BUBBLE(0.2)+MOVING_CLOCK(T,FUT_N,FUT_A,PC(c0,T),PC(c1,T),4,36)+
+  `<g opacity="0"><animate attributeName="opacity" values="0;1" begin="${sceneAt}s" dur="0.3s" fill="freeze"/>${SMALL(FUT_A,.62,scene)}</g>`+extra);
+
+/* will, shall: in the bubble the person lifts the ball onto the table; the dashed arrow follows its way (as round 91) */
+const WILL4=(()=>{ const T=4600, b=2.3, x=FUT_A;
+  const path=`M${x+15} 79 L ${x+13} 62 Q ${x+16} 50, ${x+26} 55`;
+  return WILL_FRAME(T,1.15,2.1,LIFT({x,begin:b})+TRAIL_GROW(path,b+0.65,0.95,[x+26,55.5],30),1.9,ARR6('will4',x,51.4,5,-1,4.3)); })();
+SETC(BATCH9_CARDS,'will',0,{def:'is going to',svg:WILL4,anim:4600});
+SETC(BATCH9_CARDS,'shall',0,{def:'will',svg:WILL4,anim:4600});
+
+/* won't: in the bubble the person stands by the ball and the table; the dashed line shows where the ball was meant to go
+   (as round 92), but the ball stays on the floor and the stop sign appears over the table top */
+const WONT4=(()=>{ const T=3900, x=FUT_A;
+  const way=`M${x+19} 79 Q ${x+20} 36, ${x+33} 59.5`, bold=t=>t.replace(/stroke="#8a7a68" stroke-width="3"/g,'stroke="#8a7a68" stroke-width="4"');
+  const scene=LIFT({x,begin:999})+bold(INTENT_LINE(way,2.3,0.6,[x+33.3,60],59));
+  return WILL_FRAME(T,1.15,2.1,scene,1.9,SVG_FADE_IN(NOT_SIGN(82,73,11),3.05,.3)+ARR6('wont4',x,51.4,5,-1,3.5)); })();
+SETC(BATCH9_CARDS,"won't",0,{def:'will not',svg:WONT4,anim:3900});
 
 /* ---- Batch 11: some (2 cards), any (2 cards), each, every, everything, either, neither, other (2 cards), others (2 cards).
    Definitions decided by Axel, 16 Nov 2026 ("every" = "all of them" still awaiting his answer on the wording).
@@ -3854,6 +4026,11 @@ function renderLB(t){
   let h;
   if(t===0){
     h=`<div>Three Davis exercises in one app. Work through them in order.</div>
+    <div><button class="linkish wel-link" data-welcome>About SweepReader: how to use it, and why</button></div>
+    
+    
+    
+    
     <div><h3>Before each session</h3><ul>${CHECKS.map(x=>`<li>${x}</li>`).join("")}</ul></div>
     <div><h3>Trigger-word cards</h3><div>Underlined words open a meaning card when tapped. Turn trigger-word support off in Settings to hide them.</div></div>`;
   } else {
@@ -4451,5 +4628,168 @@ render();
 openStart();
 requestAnimationFrame(t=>{ S.lastTick=t; frame(t); });
 </script>
+<script>/* <dict> */
+const DICT={"ex":{"a":[["I have a red ball.","I have one red ball."]],"an":[["I have an old ball.","I have one old ball."]],"the":[["Pass me the ball.","Pass me that ball here."],["I saw a ball. The ball was red.","I saw a ball. That ball I mentioned was red."]],"of":[["A cup of juice.","A cup containing juice."],["A slice of the pizza.","A slice from the whole pizza."],["The leg of the table.","The leg belonging to the table."]],"be":[["Be here.","Take up space here."]],"being":[["He is being very still.","He is taking up space, very still."]],"am":[["I am here.","I take up space here."]],"are":[["You are here.","You take up space here."],["They are here.","They take up space here."]],"is":[["He is over there.","He takes up space over there."]],"was":[["He was here.","He took up space here."]],"were":[["They were here.","They took up space here."]],"been":[["He has been here.","He has taken up space here."]],"i":[["I am standing.","The person speaking is standing."]],"me":[["Look at me.","Look at the person speaking."]],"my":[["This is my ball.","This is the ball belonging to me."]],"mine":[["The red ball is mine.","The red ball is belonging to me."]],"you":[["You can stand here.","The person spoken to can stand here."]],"your":[["Is this your ball?","Is this the ball belonging to you?"]],"yours":[["The ball is yours.","The ball is belonging to you."]],"he":[["He is over there.","That male person is over there."]],"him":[["Look at him.","Look at that male person."]],"his":[["His ball is red.","The ball belonging to him is red."]],"she":[["She is over there.","That female person is over there."]],"her":[["Look at her.","Look at that female person."],["Her ball is red.","The ball belonging to that female person is red."]],"hers":[["The red ball is hers.","The red ball is belonging to her."]],"it":[["It is red.","That thing is red."],["It is a dog.","That animal is a dog."]],"its":[["The ball has its flag.","The ball has the flag belonging to it."],["The dog has its ball.","The dog has the ball belonging to that animal."]],"we":[["We are here.","The speaker and others are here."]],"us":[["Look at us.","Look at the speaker and others."]],"our":[["This is our ball.","This is the ball belonging to us."]],"ours":[["The ball is ours.","The ball is belonging to us."]],"they":[["They are over there.","Those people are over there."]],"them":[["Look at them.","Look at those people."]],"their":[["Their ball is red.","The ball belonging to them is red."]],"theirs":[["The ball is theirs.","The ball is belonging to them."]],"back":[["The ball came back.","The ball came to where it was before."],["The back of his top is red.","The side facing away of his top is red."],["Roll the ball back.","Roll the ball toward the side facing away."]],"front":[["The front of his top is red.","The side facing forward of his top is red."],["The ball is in front of him.","The ball is ahead of him."]],"left":[["The ball left the house.","The ball went away from the house."],["Point left.","Point to the opposite of right."],["One ball is left.","One ball is remaining."]],"between":[["The ball is between the blocks.","The ball is in the space that separates the blocks."]],"at":[["Throw the ball at the target.","Throw the ball towards the target."],["The red ball is at the house.","The red ball is near the house."]],"by":[["The ball is by the boy.","The ball is close to the boy."],["Open the door by turning the key.","Open the door using the key."]],"away":[["The ball rolled away.","The ball rolled to another place."]],"within":[["Stay within the circle.","Stay inside the limits of the circle."]],"upon":[["The ball jumped upon the rock.","The ball jumped to a place on the rock."]],"about":[["A book about balls.","A book on the subject of balls."],["It is about four o’clock.","It is more or less four o’clock."]],"on":[["The ball is on the table.","The ball is in contact with the table."]],"off":[["The ball is off the table.","The ball is no longer on the table."]],"in":[["The ball is in the box.","The ball is contained by the box."]],"out":[["The ball bounced out of the box.","The ball bounced from the inside of the box."]],"up":[["The ball goes up.","The ball goes toward a higher place."]],"down":[["The ball rolls down the steps.","The ball rolls from a higher place on the steps."]],"into":[["The ball bounced into the box.","The ball bounced to the inside of the box."]],"onto":[["The ball bounced onto the table.","The ball bounced to a position on the table."]],"over":[["The ball is over the table.","The ball is above the table."],["The ball flew over the table.","The ball flew above and across the table."]],"under":[["The ball is under the table.","The ball is below the table."]],"through":[["The ball rolls through the tube.","The ball rolls in one side and out the other side of the tube."]],"here":[["I am here.","I am in this place."]],"there":[["The ball is there.","The ball is in that place."]],"to":[["The ball rolls to the house.","The ball rolls in the direction of the house."]],"from":[["The ball rolled from the house.","The ball rolled starting at the house."]],"go":[["Go over there.","Move away over there."]],"goes":[["He goes up the path.","He moves away up the path."]],"going":[["He is going home.","He is moving away home."]],"went":[["He went up the path.","He moved away up the path."]],"gone":[["He has gone.","He has moved away."]],"come":[["Come here.","Move closer here."]],"comes":[["The boy comes to us.","The boy moves toward us."]],"coming":[["He is coming to me.","He is moving toward me."]],"came":[["He came to the boy.","He moved toward the boy."]],"and":[["A white ball and a red ball.","A white ball also a red ball. / A white ball in addition to a red ball."]],"same":[["I have the same ball as you.","I have the identical ball as you."]],"with":[["Walk with me.","Walk alongside me."]],"for":[["This ball is for you.","This ball is to be given to you."],["He waited for an hour.","He waited during an hour."]],"have":[["You have a red ball.","You possess a red ball."],["I have a red ball.","I possess a red ball."]],"has":[["He has a red ball.","He possesses a red ball."]],"having":[["He is having the red ball.","He is possessing the red ball."]],"had":[["He had a red ball.","He possessed a red ball."]],"or":[["This way or that way?","This way, alternatively that way?"],["Go this way, or you will be stuck.","Go this way; if not, then you will be stuck."]],"before":[["I had the red ball before this one.","I had the red ball earlier than this one."]],"after":[["I will play with the red ball after this.","I will play with the red ball later than this."]],"now":[["I am here now.","I am here at this time."]],"then":[["I had a red ball then.","I had a red ball at that time."],["Roll this ball, then that one.","Roll this ball, next that one."]],"ago":[["I had the red ball two days ago.","I had the red ball two days before now."]],"soon":[["I will get the ball soon.","I will get the ball in a short time."]],"always":[["I am always here.","I am here at all times."]],"never":[["I am never there.","I am there at no time."]],"do":[["Do the packing.","Carry out the packing."]],"does":[["He does the packing.","He carries out the packing."]],"doing":[["He is doing the packing.","He is carrying out the packing."]],"did":[["He did the packing.","He carried out the packing."]],"done":[["I have done the packing.","I have carried out the packing."]],"don't":[["Don't lift the ball.","Do not lift the ball."]],"see":[["I see the ball.","I notice the ball with the eyes."],["I see what you mean.","I understand what you mean."]],"sees":[["He sees the ball.","He notices the ball with the eyes."]],"saw":[["He saw the ball.","He noticed the ball with the eyes."]],"seen":[["He has seen the ball.","He has noticed the ball with the eyes."]],"more":[["The red pile has more balls.","The red pile has a greater amount of balls."]],"less":[["The red pile has less.","The red pile has a smaller amount."]],"most":[["The red pile has the most.","The red pile has the greatest amount."],["Most balls are red.","Nearly all balls are red."]],"least":[["The red pile has the least.","The red pile has the smallest amount."]],"many":[["There are many balls.","There are a large number of balls."]],"much":[["The glass has much juice in it.","The glass has a large amount of juice in it."]],"all":[["I have all the balls.","I have every one of the balls."],["All the board is red.","The whole of the board is red."]],"none":[["None of the balls are here.","Not any of the balls are here."]],"this":[["This is my ball.","The one here is my ball."]],"that":[["That is my ball.","The one there is my ball."]],"these":[["These are my balls.","The ones here are my balls."]],"those":[["Those are my balls.","The ones there are my balls."]],"can":[["He can lift the ball.","He is able to lift the ball."]],"cannot":[["He cannot lift the ball.","He is not able to lift the ball."]],"can't":[["He can't lift the ball.","He cannot lift the ball."]],"could":[["He could lift the ball.","He was able to lift the ball."],["He could lift the ball if he tried.","He might be able to lift the ball if he tried."]],"will":[["He will lift the ball.","He is going to lift the ball."]],"won't":[["He won't lift the ball.","He will not lift the ball."]],"shall":[["I shall lift the ball.","I will lift the ball."]],"would":[["He said he would lift the ball.","He said he was going to lift the ball."],["Would you marry me?","Might you marry me?"]],"some":[["Some balls are red.","A few balls are red."],["Have some juice.","Have a little juice."]],"any":[["Take any ball.","Take whichever ball."],["Is there any juice in the glass?","Is there some juice in the glass?"]],"each":[["Each ball is red.","Every single ball is red."]],"every":[["Every ball is red.","All of them, the balls, are red."]],"everything":[["Everything is red.","All things are red."]],"either":[["Take either cup.","Take one or the other cup."]],"neither":[["He wants neither cup.","He wants not one and not the other cup."]],"other":[["Take the other one.","Take the different one."],["The other ball is still here.","The remaining ball is still here."]],"others":[["Take some others.","Take some different ones."],["The others are still on the table.","The remaining ones are still on the table."]],"what":[["What is in the box?","Which thing is in the box?"]],"where":[["Where is the ball?","In what place is the ball?"]],"when":[["When will the ball drop?","At what time will the ball drop?"],["I point when the ball drops.","I point at the time that the ball drops."]],"who":[["Who is there?","What person is there?"],["Pick the girl who is at the end.","Pick the girl, which person is at the end."]],"which":[["Which cup is yours?","What one, the cup, is yours?"]],"whose":[["Whose ball is this?","Belonging to which person is this ball?"]],"why":[["Why did the ball fall?","For what reason did the ball fall?"]],"how":[["How will the ball get in the box?","In what way will the ball get in the box?"]],"whether":[["Ask whether we go this way.","Ask if or not we go this way."]],"because":[["I went in because it rained.","I went in for the reason that it rained."]],"so":[["It is so hot.","It is very hot."],["It rained, so we stayed in.","It rained, and that is why we stayed in."]],"very":[["It is very hot.","It is hot to a great degree."]],"if":[["I go in if it rains.","I go in on condition that it rains."]],"unless":[["We play out unless it rains.","We play out except if it rains."]],"but":[["It rained, but she played outside.","It rained; even so she played outside."],["Everyone but her went in.","Everyone except her went in."]],"than":[["He is taller than me.","He is taller compared with me."]],"as":[["Point as I do.","Point in the way that I do."],["Stand still as the clock ticks.","Stand still while the clock ticks."],["He is as tall as me.","He is equally tall as me."]],"also":[["She also has a ball.","She has a ball as well."]],"otherwise":[["Go this way, otherwise you will be stuck.","Go this way; if not, then you will be stuck."]],"again":[["Bounce the ball again.","Bounce the ball one more time."]],"ever":[["Is he ever here?","Is he at any time here?"]],"just":[["There is just one ball.","There is only one ball."],["He has just dropped the ball.","He has a moment ago dropped the ball."]],"last":[["The red ball went in last.","The red ball went in after all the others."],["The last ball was red.","The one before this, the ball, was red."]],"until":[["Wait until the ball comes.","Wait up to the time that the ball comes."]],"while":[["Wait while the clock ticks.","Wait during the time that the clock ticks."]],"yet":[["The ball is not here yet.","The ball is not here up to now."],["It rained, yet he played outside.","It rained; however, he played outside."]],"no":[["There are no balls in the box.","There are not any balls in the box."],["No, thank you.","The opposite of yes, thank you."]],"not":[["The ball is not on the table.","The ball is in no way on the table."]],"nor":[["Not this cup nor that cup.","Not this cup and not that cup."]],"without":[["A cup without a handle.","A cup not having a handle."]],"almost":[["The ball is almost at the top.","The ball is nearly at the top."]],"full":[["The box is full.","The box is holding as much as it can."]],"too":[["She has a ball too.","She has a ball also."],["The box is too full.","The box is more than enough full."]],"one":[["There is one ball on the table.","There is a single ball on the table."]],"two":[["There are two balls.","There are a pair of balls."]],"another":[["Put another ball on the table.","Put one more ball on the table."],["Try another shape.","Try a different shape."]],"else":[["She is someone else.","She is someone different."],["Go this way, or else you will be stuck.","Go this way, or otherwise you will be stuck."]],"such":[["I like such blocks.","I like blocks of that kind."],["It is such hot weather.","It is so hot weather."]],"anyhow":[["The path was blocked, but we went anyhow.","The path was blocked, but we went in any case."]],"anyway":[["The path was blocked, but we went on anyway.","The path was blocked, but we went on all the same."]],"even":[["We even went over the gate.","We surprisingly went over the gate."],["The top is even.","The top is flat and level."]],"may":[["We may take this path.","We might take this path."],["You may go this way.","You are allowed to go this way."]],"maybe":[["Maybe we will go this way.","It could be that we will go this way."]],"should":[["You should take this path.","You would be right to take this path."]],"sure":[["Are you sure of the way?","Are you certain of the way?"]],"put":[["Put the ball on the table.","Place the ball on the table."]],"puts":[["He puts the ball on the table.","He places the ball on the table."]],"putting":[["He is putting the ball on the table.","He is placing the ball on the table."]],"take":[["Take the ball.","Get hold of the ball."],["Take the ball to the other table.","Carry the ball to the other table."]],"takes":[["He takes the ball.","He gets hold of the ball."],["He takes the ball to the table.","He carries the ball to the table."]],"taking":[["He is taking the ball.","He is getting hold of the ball."],["He is taking the ball to the table.","He is carrying the ball to the table."]],"took":[["He took the ball.","He got hold of the ball."],["He took the ball to the table.","He carried the ball to the table."]],"leave":[["Leave the house.","Go away from the house."]],"leaves":[["He leaves the house.","He goes away from the house."]],"leaving":[["He is leaving the house.","He is going away from the house."]],"run":[["Run!","Move fast on foot!"]],"runs":[["He runs.","He moves fast on foot."]],"running":[["He is running.","He is moving fast on foot."]],"ran":[["He ran along.","He moved fast on foot along."]],"stand":[["Stand by the chair.","Be upright by the chair."],["Stand up, please.","Rise to the feet, please."]],"stands":[["He stands by the chair.","He is upright by the chair."],["He stands up.","He rises to the feet."]],"standing":[["He is standing.","He is being upright."],["He is standing up.","He is rising to the feet."]],"stood":[["He stood by the chair.","He was upright by the chair."],["He stood up.","He rose to the feet."]],"become":[["Watch the box become a ball.","Watch the box come to be a ball."]],"becomes":[["The box becomes a ball.","The box comes to be a ball."]],"becoming":[["The box is becoming a ball.","The box is coming to be a ball."]],"became":[["The box became a ball.","The box came to be a ball."]],"get":[["Did you get the ball?","Did you receive the ball?"],["Get the ball.","Take possession of the ball."]],"gets":[["He gets a ball.","He receives a ball."],["He gets the ball from the table.","He takes possession of the ball from the table."]],"getting":[["He is getting a ball.","He is receiving a ball."],["He is getting the ball.","He is taking possession of the ball."]],"got":[["He got a ball.","He received a ball."],["He got the ball.","He took possession of the ball."]],"let":[["Let him in.","Allow him in."]],"lets":[["She lets him in.","She allows him in."]],"letting":[["He is letting her in.","He is allowing her in."]],"let's":[["Let's go in.","Let us go in."]],"like":[["I like cake.","I enjoy cake."],["It looks like a ball.","It looks similar to a ball."]],"likes":[["He likes cake.","He enjoys cake."]],"liking":[["He is liking the cake.","He is enjoying the cake."]],"liked":[["He liked the cake.","He enjoyed the cake."]],"make":[["Make a tower.","Create a tower."],["Kick the ball to make the tower fall.","Kick the ball to cause the tower to fall."]],"makes":[["He makes a tower.","He creates a tower."],["His kick makes the tower fall.","His kick causes the tower to fall."]],"making":[["He is making a tower.","He is creating a tower."],["His kick is making the tower fall.","His kick is causing the tower to fall."]],"made":[["He made a tower.","He created a tower."],["The ball made the tower fall.","The ball caused the tower to fall."]],"he's":[["He's over there.","He is over there."],["He's got a red ball.","He has got a red ball."]],"she's":[["She's over there.","She is over there."],["She's got a red ball.","She has got a red ball."]],"that's":[["That's my ball.","That is my ball."],["That's broken.","That has broken."]],"there's":[["There's a red spot.","There is a red spot."],["There's been a storm.","There has been a storm."]],"who's":[["Who's there?","Who is there?"],["Who's got the ball?","Who has got the ball?"]],"we're":[["We're here.","We are here."]],"they're":[["They're over there.","They are over there."]],"you're":[["You're next.","You are next."]],"isn't":[["He isn't there.","He is not there."]]},"groups":{"Place and direction":"back front left between at by away within upon about on off in out up down into onto over under through here there to from","Time":"before after now then ago soon always never again ever just last until while yet when","Amount and comparing":"more less most least many much all none some any each every everything either neither other others same one two another such full almost too very than","People and pointing":"i me my mine you your yours he him his she her hers it its we us our ours they them their theirs this that these those the a an","Doing words":"be being am are is was were been go goes going went gone come comes coming came have has having had do does doing did done see sees saw seen can cannot could will would shall may should put puts putting take takes taking took leave leaves leaving run runs running ran stand stands standing stood become becomes becoming became get gets getting got let lets letting like likes liking liked make makes making made maybe sure","Joining words":"and or nor but because so if unless as also otherwise with without for of else even anyhow anyway","Questions":"what where who which whose why how whether","Yes and no":"no not","Short forms":"can't don't won't let's he's she's that's there's who's we're they're you're isn't"},"base":{"being":"be","am":"be","are":"be","is":"be","was":"be","were":"be","been":"be","goes":"go","going":"go","went":"go","gone":"go","comes":"come","coming":"come","came":"come","has":"have","having":"have","had":"have","does":"do","doing":"do","did":"do","done":"do","don't":"do","sees":"see","saw":"see","seen":"see","cannot":"can","can't":"can","could":"can","won't":"will","would":"will","shall":"will","puts":"put","putting":"put","takes":"take","taking":"take","took":"take","leaves":"leave","leaving":"leave","left":"leave","runs":"run","running":"run","ran":"run","stands":"stand","standing":"stand","stood":"stand","becomes":"become","becoming":"become","became":"become","gets":"get","getting":"get","got":"get","lets":"let","letting":"let","let's":"let","likes":"like","liking":"like","liked":"like","makes":"make","making":"make","made":"make","he's":"he","she's":"she","that's":"that","there's":"there","who's":"who","we're":"we","they're":"they","you're":"you","isn't":"is"},"gcol":{"Place and direction":"#2f7d6d","Time":"#5a5fb0","Amount and comparing":"#b0702a","People and pointing":"#3f78a8","Doing words":"#c2463d","Joining words":"#7a5c99","Questions":"#2f8a9e","Yes and no":"#8a6a2c","Short forms":"#6b7a2f"},"dolch":["a","about","after","again","all","always","am","an","and","any","are","as","at","away","be","because","been","before","but","by","came","can","come","could","did","do","does","don't","done","down","every","for","from","full","get","go","goes","going","got","had","has","have","he","her","here","him","his","how","i","if","in","into","is","it","its","just","let","like","made","make","many","may","me","much","my","never","no","not","now","of","off","on","one","or","our","out","over","put","ran","run","saw","see","shall","she","so","some","soon","take","that","the","their","them","then","there","these","they","this","those","to","too","two","under","up","upon","us","very","was","we","went","were","what","when","where","which","who","why","will","with","would","you","your"]};
+/* SweepReader dictionary (added 8 Dec 2026). DICT = {ex, groups, base, gcol} is put in front of this by dict/add_dict.py.
+   Uses the app's own CARDS, scaleCard, moveBall, FINALE, laterCard, clearCardTimers, speakCardWord, calm, S, SAY, spoken, voicePick. */
+(()=>{
+  const $d=id=>document.getElementById(id);
+  const ov=$d("dict"), list=$d("dictList"), q=$d("dictQ"), entryEl=$d("dictEntry");
+  const show=w=>w==="i"?"I":w.replace(/'/g,"’");
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/'/g,"’");
+  const att=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); // attribute values keep the plain apostrophe
+  const flat=s=>s.toLowerCase().replace(/['’]/g,"").trim();
+  const GROUP_OF={}; Object.entries(DICT.groups).forEach(([g,ws])=>ws.split(" ").forEach(w=>GROUP_OF[w]=g));
+  const WORDS=Object.keys(CARDS).filter(w=>DICT.ex[w]).sort((a,b)=>flat(a).localeCompare(flat(b))||a.localeCompare(b));
+  const FAM={}; Object.entries(DICT.base).forEach(([w,b])=>{ (FAM[b]=FAM[b]||[b]).push(w); });
+  let group="all", cur=null, uq=0;
+
+  /* a card's picture with its ids made unique, so many pictures can share the page */
+  const uniq=svg=>{ const k="_d"+(++uq); return svg.replace(/id="([^"]+)"/g,(m,a)=>`id="${a}${k}"`).replace(/url\(#([^)]+)\)/g,(m,a)=>`url(#${a}${k})`).replace(/href="#([^"]+)"/g,(m,a)=>`href="#${a}${k}"`); };
+  /* thumbnails show the last frame, with the red arrow, and do not move */
+  function still(box,c){
+    box.innerHTML=uniq(c.svg); const s=box.querySelector("svg"); if(!s) return;
+    try{ if(c.move) moveBall(s,c.move); }catch(e){}
+    try{ s.pauseAnimations(); s.setCurrentTime(30); }catch(e){}
+    try{ s.getAnimations({subtree:true}).forEach(a=>{ a.pause(); a.currentTime=30000; }); }catch(e){}
+    s.querySelectorAll("[data-defword]").forEach(e=>e.classList.add("go"));
+    setTimeout(()=>{ try{ FINALE(s,c,0,true); }catch(e){} },30);
+  }
+  const io=("IntersectionObserver" in window)?new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ const b=e.target; io.unobserve(b); still(b,CARDS[b.dataset.w][0]); } }),{root:list,rootMargin:"300px"}):null;
+
+  function tile(w){
+    const n=CARDS[w].length;
+    return `<button class="dict-tile" data-open="${att(w)}"><span class="dict-th" data-w="${att(w)}" aria-hidden="true"></span>`+
+      `<span><span class="dict-tw">${esc(show(w))}</span><span class="dict-td">${esc(CARDS[w][0].def)}</span>`+
+      (n>1?`<span class="dict-tn">${n} meanings</span>`:"")+`</span></button>`;
+  }
+  function matches(){
+    const t=flat(q.value), pool=WORDS.filter(w=>group==="all"||GROUP_OF[w]===group);
+    if(!t) return {pool,search:false};
+    const score=w=>{ const f=flat(w); if(f===t) return 0; if(f.startsWith(t)) return 1;
+      if(CARDS[w].some(c=>flat(c.def).split(/[^a-z]+/).some(x=>x.startsWith(t)))) return 2;
+      if(CARDS[w].some(c=>flat(c.def).includes(t))) return 3; return 9; };
+    return {pool:pool.map(w=>[score(w),w]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||flat(a[1]).localeCompare(flat(b[1]))).map(x=>x[1]),search:true};
+  }
+  function renderList(){
+    const {pool,search}=matches(); let h="";
+    if(!pool.length) h=`<p class="dict-none">No word matches “${esc(q.value)}”. Try part of a meaning, such as “higher” or “time”.</p>`;
+    else if(search||group!=="all") h=`<div class="dict-grid">${pool.map(tile).join("")}</div>`;
+    else{ const by={}; pool.forEach(w=>(by[flat(w)[0].toUpperCase()]=by[flat(w)[0].toUpperCase()]||[]).push(w));
+      h=Object.entries(by).map(([L,ws])=>`<div class="dict-letter" id="dictL-${L}"><b>${L}</b><span>${ws.length} word${ws.length>1?"s":""}</span></div><div class="dict-grid">${ws.map(tile).join("")}</div>`).join(""); }
+    list.innerHTML=h; list.scrollTop=0;
+    const present=new Set(search||group!=="all"?[]:pool.map(w=>flat(w)[0].toUpperCase()));
+    $d("dictAZ").querySelectorAll("button").forEach(b=>b.disabled=search||group!=="all"||!present.has(b.dataset.l));
+    list.querySelectorAll(".dict-th").forEach(b=>io?io.observe(b):still(b,CARDS[b.dataset.w][0]));
+  }
+  function renderFilters(){
+    const btn=(g,label,n,col)=>`<button data-g="${att(g)}" aria-pressed="${group===g}" style="${col?`--g:${col}`:""}">${col?"<i></i>":""}${esc(label)} <small>${n}</small></button>`;
+    $d("dictFilters").innerHTML=btn("all","All words",WORDS.length,"")+Object.entries(DICT.groups).map(([g,ws])=>btn(g,g,ws.split(" ").length,DICT.gcol[g])).join("");
+  }
+  $d("dictAZ").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(L=>`<button data-l="${L}" aria-label="Words starting with ${L}">${L}</button>`).join("");
+
+  /* ---- entry ---- */
+  function marked(sent,def){ let out=esc(sent), hit=false;
+    (def.includes("/")?def.split("/").map(s=>s.trim()):[def]).forEach(p=>{ const i=out.toLowerCase().indexOf(esc(p).toLowerCase()); if(i>=0){ hit=true; out=out.slice(0,i)+"<mark>"+out.slice(i,i+esc(p).length)+"</mark>"+out.slice(i+esc(p).length); } });
+    if(hit) return out;
+    // only part of the meaning fits the sentence ("cause me to"): mark its words one by one, in order
+    let pos=0, res="";
+    def.replace(/\//g," ").split(/\s+/).forEach(tk=>{ const re=new RegExp("\\b"+esc(tk).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","ig"); re.lastIndex=pos; const m=re.exec(out); if(m){ res+=out.slice(pos,m.index)+"<mark>"+m[0]+"</mark>"; pos=m.index+m[0].length; } });
+    return res+out.slice(pos); }
+  function play(){
+    if(!cur) return; clearCardTimers(); try{ speechSynthesis.cancel(); }catch(e){}
+    const c=scaleCard(CARDS[cur.w][cur.i]), box=$d("dictPic"), me=cur.n;
+    box.querySelector(".holder").innerHTML=uniq(c.svg);
+    const pic=box.querySelector(".holder svg"); if(!pic) return;
+    if(calm()&&pic.setCurrentTime){ try{ pic.setCurrentTime(30); pic.pauseAnimations(); }catch(e){} }
+    if(c.move) try{ moveBall(pic,c.move); }catch(e){}
+    const svgAnim=+((/<!--anim:(\d+)-->/.exec(c.svg)||[])[1]||0);
+    const base=calm()?0:(c.defAt ?? c.anim ?? (c.move?(c.move.ms||1000)+50+(c.move.track?(c.move.delay??550):0):svgAnim));
+    const fin=FINALE(pic,c,c.early?(c.anim||svgAnim):base,false,laterCard);
+    const wait=calm()?0:(c.early?base:fin);
+    // as in the reader: the voice waits for the picture, then says the word, then the meaning (only when the voice is on)
+    speakCardWord(show(cur.w).replace(/’/g,"'"),c.early?300:Math.max(300,wait),()=>{ if(cur&&cur.n===me) speakCardWord(c.def,0); });
+  }
+  function sayNow(){
+    if(!cur) return; try{ speechSynthesis.cancel(); }catch(e){}
+    const c=CARDS[cur.w][cur.i], w=cur.w==="i"?"I":cur.w;
+    try{ [w,c.def].forEach(t=>{ const u=new SpeechSynthesisUtterance(SAY[t.toLowerCase()]||(typeof spoken==="function"?spoken(t):t));
+      if(voicePick) u.voice=voicePick; u.lang=voicePick?voicePick.lang:"en-GB"; u.rate=.85; speechSynthesis.speak(u); }); }catch(e){}
+  }
+  function openEntry(w,i=0){
+    if(!CARDS[w]) return;
+    cur={w,i,n:(cur?cur.n:0)+1};
+    const set=CARDS[w], c=set[i], g=GROUP_OF[w], [ex,sw]=DICT.ex[w][i], b=DICT.base[w], fam=FAM[b||w];
+    const k=WORDS.indexOf(w);
+    $d("dictPrev").disabled=k<=0; $d("dictNext").disabled=k>=WORDS.length-1;
+    $d("dictPrev").setAttribute("aria-label",k>0?`Previous word: ${show(WORDS[k-1])}`:"Previous word");
+    $d("dictNext").setAttribute("aria-label",k<WORDS.length-1?`Next word: ${show(WORDS[k+1])}`:"Next word");
+    $d("dictText").innerHTML=
+      `<h3 class="dict-word">${esc(show(w))}</h3>`+
+      `<div class="dict-meta"><span class="dict-tag" style="--g:${DICT.gcol[g]}">${esc(g)}</span>`+
+      (b?`<span class="dict-from">from <button data-open="${att(b)}">${esc(show(b))}</button></span>`:"")+
+      (DICT.dolch.includes(w)?`<span class="dolchmark" title="Also on the Dolch list of high-frequency words">Dolch</span>`:"")+`</div>`+
+      (set.length>1?`<div class="dict-senses" role="group" aria-label="Meanings">${set.map((s,j)=>`<button data-sense="${j}" aria-pressed="${j===i}"><b>${j+1}</b>${esc(s.def)}</button>`).join("")}</div>`:"")+
+      `<p class="dict-def">${esc(c.def)}</p>`+
+      `<div class="dict-sent"><p>${esc(ex)}</p><p class="s2">${marked(sw,c.def)}</p></div>`+
+      `<div class="dict-acts"><button class="b main" data-act-d="play">Play again</button><button class="b" data-act-d="say">Say it</button></div>`+
+      (fam&&fam.length>1?`<div class="dict-fam">Word family: ${fam.map(f=>`<button data-open="${att(f)}" aria-current="${f===w}">${esc(show(f))}</button>`).join(" · ")}</div>`:"");
+    entryEl.hidden=false; entryEl.scrollTop=0; play();
+    setTimeout(()=>$d("dictBack").focus({preventScroll:true}),0);
+  }
+  function closeEntry(){ clearCardTimers(); try{ speechSynthesis.cancel(); }catch(e){} entryEl.hidden=true; const w=cur&&cur.w; cur=null;
+    const t=w&&list.querySelector(`[data-open="${CSS.escape(w)}"]`); if(t) t.focus({preventScroll:false}); }
+
+  /* ---- open and close ---- */
+  let lastFocus=null;
+  function openDict(word){
+    if(typeof closeCard==="function") closeCard();
+    lastFocus=document.activeElement; ov.hidden=false; document.body.style.overflow="hidden";
+    if(!list.innerHTML){ renderFilters(); renderList(); }
+    if(word&&CARDS[word]) openEntry(word); else setTimeout(()=>q.focus(),30);
+  }
+  function closeDict(){ $d("dictAbout").hidden=true; if(!entryEl.hidden) closeEntry(); ov.hidden=true; document.body.style.overflow=""; if(lastFocus) try{ lastFocus.focus(); }catch(e){} }
+  window.openDictionary=openDict;
+
+  const aboutEl=$d("dictAbout");
+  $d("dictAboutBtn").onclick=()=>{ aboutEl.hidden=false; aboutEl.scrollTop=0; setTimeout(()=>$d("dictAboutBack").focus({preventScroll:true}),0); };
+  $d("dictAboutBack").onclick=()=>{ aboutEl.hidden=true; $d("dictAboutBtn").focus(); };
+  $d("dictBtn").onclick=()=>openDict();
+  $d("dictClose").onclick=closeDict;
+  $d("dictBack").onclick=closeEntry;
+  $d("dictPrev").onclick=()=>{ const k=WORDS.indexOf(cur.w); if(k>0) openEntry(WORDS[k-1]); };
+  $d("dictNext").onclick=()=>{ const k=WORDS.indexOf(cur.w); if(k<WORDS.length-1) openEntry(WORDS[k+1]); };
+  q.addEventListener("input",renderList);
+  q.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const f=matches().pool[0]; if(f) openEntry(f); } });
+  ov.addEventListener("click",e=>{
+    const o=e.target.closest("[data-open]"); if(o){ openEntry(o.dataset.open); return; }
+    const g=e.target.closest("[data-g]"); if(g){ group=g.dataset.g; renderFilters(); renderList(); return; }
+    const L=e.target.closest("[data-l]"); if(L){ const h=$d("dictL-"+L.dataset.l); if(h) list.scrollTo({top:h.offsetTop-list.offsetTop-4,behavior:calm()?"auto":"smooth"}); return; }
+    const s=e.target.closest("[data-sense]"); if(s){ openEntry(cur.w,+s.dataset.sense); return; }
+    const a=e.target.closest("[data-act-d]"); if(a){ a.dataset.actD==="play"?play():sayNow(); return; }
+    if(e.target.closest("#dictPic")) play();
+  });
+  /* while the dictionary is open the reader's keys are off; Escape steps back, arrows move between words */
+  window.addEventListener("keydown",e=>{
+    if(ov.hidden) return;
+    const typing=/INPUT|TEXTAREA/.test(e.target.tagName);
+    if(typing&&e.key!=="Escape") return; // the search box keeps its own keys (the reader ignores keys typed into inputs)
+    e.stopPropagation();
+    if(e.key==="Escape"){ e.preventDefault(); if(!$d("dictAbout").hidden) $d("dictAboutBack").click(); else if(!entryEl.hidden) closeEntry(); else if(typing&&q.value){ q.value=""; renderList(); } else closeDict(); }
+    else if(!entryEl.hidden&&!typing&&e.key==="ArrowRight"){ e.preventDefault(); $d("dictNext").click(); }
+    else if(!entryEl.hidden&&!typing&&e.key==="ArrowLeft"){ e.preventDefault(); $d("dictPrev").click(); }
+    else if(entryEl.hidden&&!typing&&e.key.length===1&&/[a-z']/i.test(e.key)&&!e.metaKey&&!e.ctrlKey){ q.focus(); }
+  },true);
+
+  /* ---- About SweepReader: opens from the start screen and the Instructions overview ---- */
+  const wel=$d("welcome"); let welFocus=null;
+  function openWel(){ if(typeof closeCard==="function") closeCard(); welFocus=document.activeElement; wel.hidden=false; $d("welScroll").scrollTop=0; document.body.style.overflow="hidden"; setTimeout(()=>$d("welClose").focus({preventScroll:true}),0); }
+  function closeWel(){ wel.hidden=true; if(ov.hidden) document.body.style.overflow=""; if(welFocus) try{ welFocus.focus(); }catch(e){} }
+  window.openAbout=openWel;
+  $d("welClose").onclick=closeWel;
+  document.addEventListener("click",e=>{ if(e.target.closest("[data-welcome]")){ e.preventDefault(); e.stopPropagation(); openWel(); } },true);
+  window.addEventListener("keydown",e=>{ if(wel.hidden) return; e.stopPropagation(); if(e.key==="Escape"){ e.preventDefault(); closeWel(); } },true);
+})();
+/* </dict> */</script>
 </body>
 </html>
