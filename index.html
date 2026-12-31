@@ -87,6 +87,11 @@ button{cursor:pointer}
 .slider{cursor:pointer;position:absolute;left:100%;top:0;width:100%;height:0;background:var(--card);z-index:2;border-radius:3px;box-shadow:-3px 0 0 color-mix(in srgb,var(--card) 70%,#000),0 3px 8px rgba(0,0,0,.12)}
 .sweep{position:absolute;z-index:0;pointer-events:none;background:rgba(95,179,179,.28);border-radius:8px;transition:left .5s cubic-bezier(.45,0,.35,1),width .5s cubic-bezier(.45,0,.35,1),top .35s ease,height .35s ease}
 .sweep.instant{transition:none}
+.stopchart.hlchart{position:static;width:min(560px,100%);margin:0 auto;padding:4px 0;background:var(--card);border-radius:10px}
+.hlchart .sc-s{font-size:1.6rem}.hlchart .sc-s.sc-sm{font-size:1.1rem;line-height:1.6}.hlchart .sc-n{font-size:.65rem}
+body.view-hl .passage .w.has-card{border-bottom-color:color-mix(in srgb,#c58a3d calc(var(--ul-a,100%) * .5),transparent)}
+body.view-hl .passage .w.has-card.trigger-active{border-bottom-color:color-mix(in srgb,#8a5718 calc(var(--ul-a,100%) * .5),transparent)}
+body.view-hl .passage.no-ul .w.has-card{border-bottom-color:transparent}
 .hand{position:absolute;background:var(--card);z-index:3;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 .line{width:100%;font-size:clamp(2rem,5.5vw,3.6rem);letter-spacing:.04em;word-spacing:.25em;line-height:1.7;max-width:22em;text-align:left;overflow-wrap:anywhere}
 .w{white-space:nowrap}
@@ -213,6 +218,7 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
   <div class="cover" id="cover" hidden><span>Covered</span><button class="b main" id="uncover">Carry on<span class="k">C</span></button></div>
   <div class="ctl">
     <div class="skip1" id="skip1" hidden><span>Already done Spell-Reading with your Davis facilitator? You can skip to Sweep-Sweep-Spell.</span><button class="linkish" id="skip1Go">Go to 2 · Sweep-Sweep-Spell</button><button class="linkish skip1x" id="skip1X" aria-label="Hide this note">✕</button></div>
+    <div class="stopchart hlchart" id="hlChart" hidden></div>
     <div class="hint" id="hint"></div>
     <div class="btns" id="btns"></div>
     <div class="chips" id="chips" hidden></div>
@@ -379,6 +385,23 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
 <!-- </dict> -->
 <div id="cards" aria-hidden="true"></div>
 
+<style>/* coach */
+.coach{position:fixed;left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 20px));z-index:5;background:var(--paper,#fffdf8);color:var(--fg);border:2px solid var(--fg);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px 14px;font-size:.92rem;line-height:1.4;max-height:62vh;overflow:auto}
+.coach[hidden]{display:none}
+.coach h2{font-size:1rem;margin:0 36px 4px 0}
+.coach p{margin:4px 0}
+.coach .co-who{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.coach .co-foot{font-size:.8rem;color:var(--muted)}
+.coach.co-many h2{margin-right:112px}
+.coach .co-nav{position:absolute;top:4px;width:36px;height:36px;border:0;background:none;color:var(--fg);font:inherit;font-size:1.4rem;cursor:pointer}
+.coach .co-nav[hidden]{display:none}
+.coach .co-nav:disabled{opacity:.25;cursor:default}
+#coachPrev{right:76px}
+#coachNext{right:40px}
+.coach .co-got{margin-top:6px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--fg);font:inherit;font-size:.85rem;padding:8px 12px;min-height:40px;cursor:pointer}
+.coach .co-x{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;background:none;color:var(--fg);font-size:1.4rem;cursor:pointer}
+</style>
+<div class="coach" id="coach" role="status" aria-live="polite" hidden><button class="co-nav" id="coachPrev" aria-label="Previous instruction" hidden>&lt;</button><button class="co-nav" id="coachNext" aria-label="Next instruction" hidden>&gt;</button><button class="co-x" id="coachX" aria-label="Close this prompt" title="Close this one">×</button><div class="co-who">For the support person</div><div id="coachBody"></div><button class="co-got" id="coachGot">Got it, don’t show this one again</button></div>
 <div class="shade" id="shade" hidden></div>
 <aside class="drawer" id="drawer" hidden aria-label="Settings">
   <div class="dhead"><h2>Settings</h2><button class="ghost" id="closeDrawer">Close</button></div>
@@ -386,6 +409,8 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
     <h3>Reading view</h3>
     <div class="seg" id="viewSeg"><button data-view="cards">Two cards</button><button data-view="hl">Highlighter</button></div>
   </div>
+  <label class="tog" for="coachOn"><span>Prompts for the support person<small>What to do at each step, as you read</small></span><input type="checkbox" id="coachOn"></label>
+  <div class="row"><button class="linkish" id="coachAll">Show all prompts again</button></div>
   <label class="tog" for="trigOn"><span>Trigger-word support<small>Underline trigger words; tap one for its meaning card</small></span><input type="checkbox" id="trigOn" checked></label>
   <label class="tog" for="ulOn" id="ulOnRow"><span>Underline trigger words<small>Off: the words still open their card, without a line under them</small></span><input type="checkbox" id="ulOn" checked></label>
   <label class="tog" for="redStops"><span>Red stop signs<small>Colour full stops, commas and the other stop signs red in the text</small></span><input type="checkbox" id="redStops"></label>
@@ -423,7 +448,7 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
   </div>
   <div id="revealField">
     <h3>Reveal</h3>
-    <div class="seg" id="modeSeg"><button data-mode="word">One word</button><button data-mode="line">One line</button></div>
+    <div class="seg" id="modeSeg"><button data-mode="word">One word</button><button data-mode="line">One sentence or clause</button></div>
   </div>
   <div id="coverField">
     <h3>At a STOP sign</h3>
@@ -460,11 +485,28 @@ textarea{width:100%;min-height:240px;font-size:1rem;line-height:1.6;padding:12px
   </div>
 </div>
 
+<style>/* stories */
+#startOverlay{overflow-y:auto;align-items:safe center}
+.picker{display:flex;flex-direction:column;gap:8px;align-items:center;width:100%}
+.pk-h{font-weight:500}
+.pk-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pk{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--fg);font:inherit;font-size:.92rem;padding:8px 12px;min-height:44px;cursor:pointer;text-align:left}
+.pk small{display:block;color:var(--muted);font-size:.74rem;line-height:1.2}
+.pk[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg);font-weight:500}
+.bdot{display:inline-block;flex:none;width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.3)}
+.linkish.pk-guide{font:inherit;font-size:.86rem;color:var(--muted);cursor:pointer}
+.pk-guidebox{max-width:360px;width:100%;font-size:.86rem}
+.pk-guidebox table{width:100%;border-collapse:collapse;text-align:left}
+.pk-guidebox td,.pk-guidebox th{padding:3px 6px;border-bottom:1px solid var(--line)}
+.pk-guidebox .bdot{margin-right:8px;vertical-align:-2px}
+.pk-guidebox p{color:var(--muted);margin:8px 0 0}
+</style>
 <div class="overlay" id="startOverlay" hidden>
   <div class="modal home">
     <h1 class="hero" aria-label="SweepReader"><svg class="hmark" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="11" fill="#FFFDF7" stroke="#000" stroke-opacity=".14" stroke-width="1"/><rect x="9" y="12" width="22" height="5" rx="2.5" fill="#000"/><circle cx="36" cy="14.5" r="2.7" fill="#4B2E73"/><rect x="8" y="30" width="32" height="10" rx="2" fill="#DFD6C2"/><rect x="9" y="22" width="9" height="5" rx="2.5" fill="#000"/><rect x="20" y="19.5" width="20" height="10" rx="1.5" fill="#DFD6C2"/><rect x="20" y="19.5" width="1.8" height="10" fill="#A99C7E"/></svg><span class="hwm" aria-hidden="true">Sweep<span>Reader</span></span></h1>
     <div class="slow">Go s-l-o-w and easy.</div>
     <div class="home-cards" aria-hidden="true"><div class="hc" data-w="on"></div><div class="hc" data-w="through"></div><div class="hc" data-w="up"></div></div>
+    <div class="picker" id="picker"></div>
     <div class="muted">Check <button class="orlink" data-orient>orientation</button>. No sounding out.</div>
     <button class="linkish or-new" data-orient>New to the Davis methods? What is orientation?</button>
     <button class="b main" id="startGo">Start<span class="k">Enter</span></button>
@@ -3533,6 +3575,7 @@ const R96_GHOSTWALK=(c,shift=0)=>{ const doc=new DOMParser().parseFromString(c.s
   n.removeAttribute('opacity'); n.setAttribute('transform',`translate(${first})`);   /* the animation replaces the group's own transform */
   for(let p=a.parentNode.parentNode;p&&p!==doc.documentElement;p=p.parentNode){ const g=doc.createElementNS('http://www.w3.org/2000/svg','g'), t=p.getAttribute('transform'); if(t) g.setAttribute('transform',t); g.appendChild(n); n=g; }
   return R95_GHOST(`<g transform="translate(${shift} 0)">${new XMLSerializer().serializeToString(n)}</g>`); };
+
 /* people who move through space: [word, meaning, arrow (from, to) along the floor or null if the card has one, ghost shift] */
 [['goes',0,null],['comes',0,null],['gone',0,null],['run',0,null,8],['runs',0,null],['leave',0,[30,74,.4,1.5]],['leaves',0,[64,84,1.1,1.5]],
  ['take',1,null],['let',0,[20,76,.9,1.2]],['lets',0,[60,84,1.45,1.2]],['letting',0,[22,68,1.12,1.38]],['get',1,null]]
@@ -3999,21 +4042,140 @@ It was cold, but we went anyway. Anyhow, we got home. Even the cat was wet, and 
 const TOLD_LIMIT = 4;
 const COLOURS=[["Cream","#FBF5E4"],["Butter","#FBF3C8"],["Peach","#FCE6D6"],["Rose","#F9E1E4"],["Lilac","#ECE4F5"],["Sky","#E1EDF8"],["Aqua","#DDF2EF"],["Mint","#E3F3DF"],["Stone","#EEEDE8"],["White","#FFFFFF"]];
 const GUIDE = {
- 1:{say:"Spell the word as the letters are revealed. Then I will say the word, and you say it back while looking at it.",keys:["→: reveal the next letter","←: go back a letter","↑: say the word now; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","Tap any underlined word for its meaning card"],watch:["A letter swapped, missed or changed","Head moving closer to the page","Hesitation, speeding up, slowing down, or a flat voice"],next:"Move on when the learner recognises most words on their own."},
- 2:{say:"Let your eyes sweep over the word. If it doesn't just come out of your mouth, sweep it again. If it still doesn't, spell it.",keys:["→: next word","←: sweep again, then spell it","↑: say the word; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","In the two-card view, tap either card for the next move","Tap any underlined word for its meaning card"],watch:["At the first sign of <button class=orlink data-orient>disorientation</button>, cover the text (C)"],next:`Only words you had to say ${TOLD_LIMIT} times are listed for Symbol Mastery.`},
- 3:{say:"Now we add meaning. When you reach a STOP sign, stop and make a picture in your mind of what you just read.",keys:["→: next word; at a STOP sign, → covers the words","N: at a STOP sign, go on to the next word without asking","←: sweep again; press again to spell it","↑: say the word; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","In the two-card view, tap either card for the next move","Tap an underlined word for its meaning card"],watch:["Unknown words: explain them or look them up together."],next:"The job is done when the learner starts reading for pleasure."}
+ 1:{say:"Name each letter as it appears. Then I’ll say the word and you say it after me, looking at it.",keys:["→: reveal the next letter","←: go back a letter","↑: say the word now; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","Tap any underlined word for its meaning card"],watch:["A wrong, skipped or switched letter","Leaning in towards the page","A change in the voice: stalling, rushing, slowing or going flat"],next:"Go to the next exercise once most words are known on sight."},
+ 2:{say:"Run your eyes across the word. If it doesn’t come, try once more. If it still doesn’t, spell it.",keys:["→: next word","←: sweep again, then spell it","Back (B): sweep the previous word again","↑: say the word; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","In the two-card view, tap either card for the next move","Tap any underlined word for its meaning card"],watch:["As soon as they seem <button class=orlink data-orient>off point</button>, cover the text (C)"],next:`Move on when they recognise almost every word at their level. Only words you had to say ${TOLD_LIMIT} times are listed for Symbol Mastery.`},
+ 3:{say:"Now we add the meaning. At each STOP sign, picture in your mind what you have just read.",keys:["→: next word; at a STOP sign, → covers the words","N: at a STOP sign, go on to the next word without asking","←: sweep again; press again to spell it","Back (B): sweep the previous word again","↑: say the word; on an underlined word, open its meaning card (↑ again: next card)","↓: close the card","In the two-card view, tap either card for the next move","Tap an underlined word for its meaning card"],watch:["If a word is new to them, explain it or find it in a dictionary together."],next:"Your coaching is done when they choose to read for fun."}
 };
-const PURPOSE={1:["Train left-to-right eye movement","Recognise groups of letters as words","Understanding is not the goal yet"],2:["Continue left-to-right eye movement","Continue word recognition","Understanding is still not the goal"],3:["Understanding what is read","Goal: full comprehension"]};
-const VOICE_NOTE={1:"With Voice on, the app says the word about a second after the last letter appears.",2:"With Voice on, ↑ speaks the word after the delay and counts it.",3:"With Voice on, ↑ speaks it after the delay and counts it."};
-const CHECKS = ["The room is well lit and comfortable","Sit across from the learner","Keep sessions short and praise every improvement"];
+const PURPOSE={1:["Get the eyes used to moving from left to right","See a string of letters as one word","Understanding is not the goal yet"],2:["Keep practising left-to-right reading","Keep building the words known on sight","Understanding is still not the goal"],3:["Making sense of the reading","Aim: full and accurate comprehension"]};
+const VOICE_NOTE={1:"With Voice on, the app says the word a couple of seconds after the last letter appears.",2:"With Voice on, ↑ speaks the word after the delay and counts it.",3:"With Voice on, ↑ speaks it after the delay and counts it."};
+const CHECKS = ["Find a comfortable spot with good light","Sit next to the learner, so you can both see the screen","Stop while it is still going well, and notice each step forward"];
 
+/* <stories> */
+const STORIES=[{"id": "Meet Nia and Pip", "band": "Red", "text": "Nia and Pip are at home.\nIt is a sunny day.\nNia is a girl with black hair.\nHer hair is big and curly.\nShe has yellow boots.\nPip is a dog with brown ears.\nHe has a green collar.\nHe is Nia's dog.\nPip is in his bed.\nNia is by the front door.\nNia puts on her boots.\nPip jumps up!\nThey go out.\nThey run up the path.\nThey run down the path.\nNia is happy.\nPip is happy."}, {"id": "Where Is the Ball?", "band": "Red", "text": "Nia and Pip have a ball.\nThe ball is blue.\nThe ball goes up.\nThe ball comes down.\nWhere is the ball?\nIs the ball in the tub?\nIt is not in the tub.\nIs the ball under the bench?\nIt is not under the bench.\nNia is sad.\nLook at Pip!\nPip is in his bed.\nHe has the ball!\nPip gets up.\nThe ball rolls out.\nNia is happy.\nPip is happy too."}, {"id": "Meet Ben, Ella and Tilly", "band": "Orange", "text": "One morning, Ben and Ella could not find their cat, Tilly.\nBen is a boy with round glasses and a green top. Ella is his little sister. She has a long plait that swings when she runs. Tilly is a grey cat with white paws. She likes to hide.\nBen looked under his bed. Ella looked behind the door. She looked in the bath, too, but there was no cat in the bath.\n\"Tilly!\" called Ben. \"Breakfast!\"\nBen shook the box of cat food. Tilly always came when she heard that box. This time, she did not come.\n\"I cannot see her,\" said Ella. \"Where can she be?\"\nThen Ben saw something odd. His school bag was moving!\n\"Bags do not move on their own,\" said Ben.\nHe lifted the flap. A white paw came out. Then a grey head came out.\n\"Tilly!\" said Ella. \"You cannot go to school!\"\nTilly shut her eyes and went back to sleep in the bag. So Ben took his books to school in his arms."}, {"id": "A Den for Two", "band": "Orange", "text": "It was a wet day, and Ben and Ella were stuck indoors. Rain ran down the window.\n\"We cannot go out,\" said Ella. She was sad.\n\"We could make a den,\" said Ben.\nThey set two chairs apart. Then they put a big blanket over the top. Ben pushed some cushions into the den. Ella brought a torch, a book and some crackers.\n\"This den is just for two,\" said Ben.\nBut when Ella went to get her socks, the blanket began to sag. It fell down onto Ben's head!\n\"Who did that?\" he shouted.\nA grey lump was sitting in the middle of the blanket. It had a tail.\n\"Tilly!\" said Ella. \"You are too heavy for our roof.\"\nThey put the blanket back. Tilly jumped up again. The blanket fell down again.\nBen thought for a bit. He put a cushion on the floor, inside the den. He put Ella's scarf on top, so it was soft and warm.\nTilly looked at the roof. She looked at the cushion. Then she crept into the den and curled up on the cushion.\n\"So it is a den for three,\" said Ella."}, {"id": "The Day Bramble Came", "band": "Grey", "text": "Finn, the eldest sibling, always wore his green cap. Leo, the middle one, had hair that swept up at the front and a coat with an enormous pocket. Rosa was the youngest; she held her long hair back with a blue band. All three of them were waiting at the gate, and they had been waiting since breakfast.\nAt last a trailer rattled up the lane. Gran climbed out of the truck, walked round to the back and let down the ramp. Nothing happened for a long moment. Then a brown horse with a thick, dark mane and white socks appeared.\n\"This is Bramble,\" said Gran. \"His old home was sold, so he is going to live in our field. Give him time. He doesn't know if we are friends yet.\"\nBramble trotted to the far corner and stood with his back to them.\nFinn knew what to do, or thought he did. He marched across the grass, waving his cap and calling loudly. Bramble flattened his ears and moved away.\nLeo had a better idea. He reached into his pocket, and pulled out a string, two conkers, half a biscuit and a carrot.\n\"Not without asking me,\" said Gran.\n\"May I?\" said Leo.\n\"Not yet. Wait until he comes to you, or he will learn to grab.\"\nSo they waited. Finn sat on the gate and sighed. Leo held the carrot in his hand. Rosa sat down on an upturned bucket by the fence, opened her book and began to read aloud. She read slowly, stopping at the hard words and trying them again.\nWhile she read, one of Bramble's ears turned towards her. A little later, his head followed. By the end of the second page, he was standing so close that his breath moved the paper.\nRosa did not look up. She simply carried on reading.\n\"How did you do that?\" whispered Finn.\n\"I didn't do anything,\" said Rosa. \"I think he likes a story.\"\nGran smiled and nodded at the carrot. \"Now,\" she said, \"you may give him the carrot. Keep your hand open and flat.\""}, {"id": "Who Left the Gate Open?", "band": "Grey", "text": "On Monday morning, the gate to the field was wide open. Bramble was standing in the middle of Gran's vegetable patch, chewing a lettuce.\n\"Leo!\" said Finn. \"You were the last one out of the field.\"\n\"I shut the gate,\" said Leo.\n\"You can't have shut it properly, otherwise he would still be in there.\"\nGran led Bramble back and closed the latch. \"Please check the gate every time,\" she said. She did not sound cross, but Leo felt his face grow hot.\nThat evening, when Leo shut the gate, he lifted it, rattled it and shut it once more. He even asked Rosa to watch him. On Tuesday morning, Bramble was in the vegetable patch again. This time he had found the cabbages.\n\"Nobody will believe me now,\" said Leo quietly.\n\"I do,\" said Rosa. \"I saw you shut it. So either someone else opened it, or it opened by itself.\"\nFinn shook his head. \"Gates don't open by themselves.\"\nRosa went to look. There were no footprints beside the gate except their own and a great many hoof prints. The latch was a short metal bar that lifted up. On the end of it she found something wet and green: a scrap of cabbage leaf.\n\"I don't think we should tell Gran until we are sure,\" she said. \"Let's watch.\"\nAfter tea, the three of them crouched behind the water barrel without making a sound. Leo nearly fell asleep. Finn pulled his cap down and yawned. They were about to give up when Bramble strolled to the gate. He looked left, looked right and pushed his nose under the bar. Up it went. The gate swung open.\n\"The thief!\" cried Finn, leaping to his feet.\nHe ran to fetch Gran, who fixed a clip to the latch so that it could not lift. Then Finn took off his cap and held it in his hands.\n\"Sorry, Leo,\" he said. \"I was wrong.\"\nLeo thought about staying cross for a while. Instead, he reached into his pocket and found half a biscuit.\n\"Want some?\" he asked."}];
+const BANDS=[["Red","#d64541","4–5"],["Orange","#ee8424","5–6"],["Grey","#85898e","8–9"]];
+/* UK book-band colours with the usual school ages (England). Schools and publishers vary. */
+const GUIDE_BANDS=[["Lilac","#c7a6d8","4–5",""],["Pink","#f4a6c0","4–5",""],["Red","#d64541","4–5","y"],["Yellow","#f2d33c","4–5",""],["Blue","#3f7fd0","5–6",""],["Green","#43a047","5–6",""],["Orange","#ee8424","5–6","y"],["Turquoise","#27b5ad","6–7",""],["Purple","#8456b8","6–7",""],["Gold","#c9a227","6–7",""],["White","#ffffff","6–7",""],["Lime","#a6ce39","6–7",""],["Brown","#8a5a3b","7–8",""],["Grey","#85898e","8–9","y"],["Dark blue","#1f3a75","9–10",""],["Dark red","#8c1d2c","10–11",""],["Black","#222222","10–11",""]];
+function storyText(){ const x=STORIES.find(o=>o.id===S.story); return x?x.text:S.raw; }
+function dot(c){ return `<i class="bdot" style="background:${c}" aria-hidden="true"></i>`; }
+function renderPicker(){
+  const own=S.raw===SAMPLE?"Practice page":"My text";
+  const cur=STORIES.find(o=>o.id===S.story), lv=S.level;
+  let h=`<div class="pk-h">Choose a reading age</div><div class="pk-row"><button class="pk" data-lv="" aria-pressed="${!lv}">${own}</button>`
+    +BANDS.map(([n,c,a])=>`<button class="pk" data-lv="${n}" aria-pressed="${lv===n}">${dot(c)}<span>${n}<small>age ${a}</small></span></button>`).join("")+`</div>`;
+  if(lv) h+=`<div class="pk-row">`+STORIES.filter(o=>o.band===lv).map(o=>`<button class="pk st" data-story="${esc(o.id)}" aria-pressed="${!!cur&&cur.id===o.id}">${esc(o.id)}</button>`).join("")+`</div>`;
+  h+=`<button class="linkish pk-guide" data-guide aria-expanded="${S.guide?"true":"false"}">What do the colours mean?</button>`;
+  if(S.guide) h+=`<div class="pk-guidebox"><table><thead><tr><th>Colour</th><th>Usual age</th><th>Stories here</th></tr></thead><tbody>`
+    +GUIDE_BANDS.map(([n,c,a,y])=>`<tr><td>${dot(c)}${n}</td><td>${a}</td><td>${y?"Yes":"Not yet"}</td></tr>`).join("")
+    +`</tbody></table><p>A guide only, based on UK school book bands. Choose the colour that feels comfortable, whatever the learner's age.</p></div>`;
+  $("picker").innerHTML=h;
+}
+function pickStory(id){ S.story=id; loadShown(); }
+function loadShown(){ S.toks=tokenize(storyText()); S.proper=findProper(S.toks); reset(); saveStore(); buildPassage(); setHold(); render(); renderPicker(); }
+function pickerClick(e){
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.hasAttribute("data-guide")){ S.guide=!S.guide; renderPicker(); $("picker").querySelector("[data-guide]").focus(); return; }
+  let sel;
+  if(b.hasAttribute("data-story")){ pickStory(b.dataset.story); sel=`[data-story="${CSS.escape(b.dataset.story)}"]`; }
+  else { S.level=b.dataset.lv; const f=STORIES.find(o=>o.band===S.level); pickStory(f?f.id:""); sel=`[data-lv="${S.level}"]`; }
+  const n=$("picker").querySelector(sel); if(n) n.focus();
+}
+/* </stories> */
+/* <coach> */
+/* Our own wording of the three Davis reading exercises. Each prompt has an id so it can be put away on its own. */
+let coKey="", coLate=false, coShut="";
+function coachNow(){
+  const n=S.toks.length; if(!n) return null;
+  const P=(id,h,...p)=>({id,h,p});
+  if(S.covered) return P("cover","Time for a check","Ask the learner whether they are still focused.","Pause or take a short break if it helps, then uncover.");
+  if(S.pos>=n) return P("end","Finished","Tell them something they did well, even a small thing.");
+  const len=[...S.toks[S.pos].w].length, first=S.pos===0;
+  if(S.step===1){
+    if(S.k===0&&first) return P("s1-start","Getting ready","Sit next to the learner, somewhere quiet and well lit.","Remind them to take it slowly and gently, not to sound words out, and to check they are focused.","Explain: “Tell me each letter’s name as it appears. When the word is complete, I’ll say it and you say it after me. If you know it, don’t wait for me.”","Now show the first letter.");
+    if(S.k===0) return P("s1-ready","New word","Show the first letter of the word when the learner is ready.");
+    if(S.k===1&&len>1) return P("s1-first","First letter is showing","Stay quiet and let the learner name it.","A name, not a sound: “bee”, not “buh”.","Once they have named it, show the next letter.");
+    if(S.k<len) return P("s1-next","Next letter","Wait for the letter name, then carry on.","Let the learner set the speed.");
+    return P("s1-whole","Whole word showing","Tell them the word, and have them repeat it, eyes on the word.","Hesitate for a moment before telling them the word, because they may know the word already.","Check if they know what the word means. If not, tell them the meaning as well.");
+  }
+  if(S.step>1&&!(S.step===2&&S.mode==="line")&&S.phase!=="ask"){
+    if(S.spell){
+      /* "Spell it" runs the Spell-Reading steps for this word, then moves on (Axel, 31 Dec) */
+      if(S.k===0) return P("s2-spell","Spell this one","Show the first letter of the word when the learner is ready.");
+      if(S.k===1&&len>1) return P("s2-first","First letter is showing","Stay quiet and let the learner name it.","A name, not a sound: “bee”, not “buh”.","Once they have named it, show the next letter.","If they recognise the word part-way, let them finish spelling before saying it.");
+      if(S.k<len) return P("s2-next","Next letter","Wait for the letter name, then carry on.","Let the learner set the speed.");
+      return P("s2-whole","Whole word showing","If they don’t say the word, tell them, and have them repeat it, eyes on the word.","Hesitate for a moment before telling them the word, because they may know the word already.","Check if they know what the word means. If not, tell them the meaning as well.","Then tap ‘Next word’.");
+    }
+  }
+  if(S.step===2){
+    if(S.mode==="line") return P("s2-line","One sentence or clause","Let the learner read as far as the stop sign.","For a word that sticks: two sweeps, then spelling, and only then your help.");
+    if(S.backs===1) return P("s2-second","Second try","If the word comes now, press ‘Next word’.","If still stuck, press ‘Spell it’.");
+    if(first&&!coLate&&!S.got.has("s2-start")) return P("s2-start","Getting ready","Explain: “Run your eyes across the word. If you don’t know it right away, try sweeping it once more, then spell it. If you recognise it while spelling, finish spelling before you say it. I’ll help if you’re still stuck.”","The learner now moves on one word at a time.");
+    return P("s2-after","Sweep","Let the learner sweep across the word and say it if they know the word.","Then tap ‘Next word’.","If the learner doesn’t know the word, tap ‘Sweep again’.");
+  }
+  if(S.phase==="ask"){
+    const tail="If a word means nothing to them yet, explain it or look it up together.";
+    if(S.ask==="see") return P("s3-see","Make the picture",S.coverPic?"The words are now hidden.":"Hide the words just read.","Ask: “What do you see?”","If it can’t be pictured, such as “Long ago”, ask: “What does that mean to you?”",tail);
+    return P("s3-feel","Some words are hard to picture","Ask: “What do you feel?” or “What does that mean to you?”",tail);
+  }
+  if(S.backs===1) return P("s2-second","Second try","If the word comes now, press ‘Next word’.","If still stuck, press ‘Spell it’.");
+  if(S.toks[S.pos].stop) return P("s3-stop","A stopping place","Let them finish this word.","Then press Cover and ask about their picture.");
+  if(first&&!coLate&&!S.got.has("s3-start")) return P("s3-start","Getting ready","Explain: “Now we add the meaning. At each punctuation mark, stop and picture in your mind what you have just read.”");
+  return P("s2-after","Sweep","Let the learner sweep across the word and say it if they know the word.","Then tap ‘Next word’.","If the learner doesn’t know the word, tap ‘Sweep again’.");
+}
+/* a prompt waits until the sweep, slider or highlight that brought it up has finished (Axel, 29 Dec) */
+let coReady="", coPending="", coPoll=null;
+/* the first sweep of exercises 2 and 3 is held until "Getting ready" is put away (Axel, 31 Dec) */
+function setHold(){ S.hold=S.coach&&S.step>1&&!(S.step===2&&S.mode==="line")&&S.pos===0&&S.phase==="read"&&!S.spell&&!S.got.has("s"+S.step+"-start"); }
+function release(){
+  if(!S.hold) return;
+  S.hold=false; coShut="s"+S.step+"-start"; coLate=true; S.sweepAt=performance.now(); lastKey=""; render(); armSweep();
+}
+function coBusy(){
+  if(S.step>1&&!S.hold&&!S.covered&&S.phase==="read"&&!S.spell&&!(S.step===2&&S.mode==="line")&&S.pos<S.toks.length&&performance.now()<S.sweepAt+sweepDur()) return true;
+  return [$("slider"),$("lower"),...$("sweeps").children,...$("hands").children].some(el=>el.getAnimations().some(a=>a.playState==="running"||a.pending));
+}
+function coSettle(stamp){
+  let idle=0; clearInterval(coPoll);
+  coPoll=setInterval(()=>{ idle=coBusy()?0:idle+1; if(idle>=4){ clearInterval(coPoll); coReady=stamp; renderCoach(); } },60);
+}
+function renderCoach(){
+  const box=$("coach"); if(!box) return;
+  const open=$("startOverlay").hidden;
+  const key=[S.step,S.pos,S.k,S.spell,S.covered].join("|");
+  if(key!==coKey||!open){ coKey=key; coShut=""; coLate=false; }
+  if(!open){ coReady=""; coPending=""; clearInterval(coPoll); }
+  else{
+    const stamp=[key,S.phase,S.backs,S.mode,S.view,S.hold].join("|");
+    if(coReady!==stamp){ box.hidden=true; if(coPending!==stamp){ coPending=stamp; coSettle(stamp); } return; }
+  }
+  const c=S.coach&&open?coachNow():null;
+  const show=!!c&&!S.got.has(c.id)&&coShut!==c.id;
+  box.hidden=!show; if(!show) return;
+  box.dataset.id=c.id;
+  $("coachGot").textContent=c.id==="s1-start"?"Got it, hide for now":"Got it, don’t show this one again";
+  /* events with two panels (first word of Sweep-Sweep-Spell) get back and next buttons */
+  const pair=["s2-start","s2-after"], many=S.step===2&&S.pos===0&&pair.includes(c.id)&&pair.every(x=>!S.got.has(x));
+  $("coachPrev").hidden=$("coachNext").hidden=!many; box.classList.toggle("co-many",many);
+  if(many){ $("coachPrev").disabled=c.id===pair[0]; $("coachNext").disabled=c.id===pair[1]; }
+  const html=`<h2>${c.h}</h2>`+c.p.map(t=>`<p>${t}</p>`).join("")+(c.id==="cover"||c.id==="end"||c.id==="s3-stop"?"":`<p class="co-foot">If they drift, guess, sound out or slip, press Cover.</p>`);
+  if($("coachBody").innerHTML!==html) $("coachBody").innerHTML=html;
+  const tops=["skip1","hlChart","hint","btns"].map($).filter(e=>e&&e.offsetHeight).map(e=>e.getBoundingClientRect().top);
+  box.style.bottom=Math.max(8,innerHeight-Math.min(innerHeight,...tops)+8)+"px";
+}
+function setCoach(on){ S.coach=on; saveStore(); $("coachOn").checked=on; if(!on&&S.hold){ release(); return; } renderCoach(); }
+/* × closes only the window on screen; prompts stay on and come back at the next step */
+/* closing the "wait" prompt on a whole word brings up "Help with the word"; there is no timer */
+function shutCoach(){ if(S.hold){ document.activeElement&&document.activeElement.blur(); release(); return; } coShut=$("coach").dataset.id||""; if(coShut==="s2-start") coLate=true; document.activeElement&&document.activeElement.blur(); renderCoach(); }
+function coPage(second){ if(second&&S.hold){ release(); return; } coLate=second; coShut=""; document.activeElement&&document.activeElement.blur(); renderCoach(); }
+function gotIt(){ const id=$("coach").dataset.id; if(id){ S.got.add(id); saveStore(); } document.activeElement&&document.activeElement.blur(); if(S.hold){ release(); return; } renderCoach(); }
+function allPrompts(){ S.got.clear(); setCoach(true); }
+/* </coach> */
 const STORE_KEY="three-step-reading-v2";
 function loadStore(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY))||{}; }catch(e){ return {}; } }
-function saveStore(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify({counts:S.counts,manual:[...S.manual],hidden:[...S.hiddenWords],mins:S.mins,speed:S.speed,animSp:S.animSp,coverPic:S.coverPic,swait:S.swait,pace:S.pace,listen:S.listen,lwin:S.lwin,voiceName:S.voiceName,tsize:S.tsize,colour:S.colour,voice:S.voice,vdelay:S.vdelay,step:S.step,mode:S.mode,view:S.view,trig:S.trig,ulOn:S.ulOn,ul:S.ul,redStops:S.redStops,raw:S.raw})); }catch(e){} }
+function saveStore(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify({counts:S.counts,manual:[...S.manual],hidden:[...S.hiddenWords],mins:S.mins,speed:S.speed,animSp:S.animSp,coverPic:S.coverPic,swait:S.swait,pace:S.pace,listen:S.listen,lwin:S.lwin,voiceName:S.voiceName,tsize:S.tsize,colour:S.colour,voice:S.voice,vdelay:S.vdelay,step:S.step,mode:S.mode,view:S.view,trig:S.trig,ulOn:S.ulOn,ul:S.ul,redStops:S.redStops,raw:S.raw,level:S.level,story:S.story,prompts:S.coach,got2:[...S.got]})); }catch(e){} }
 
 const st=loadStore();
 const S={
-  step:1 /* always open on Spell-Reading (Axel, 24 Dec 2026) */, view:st.view||"cards", mode:st.mode||"word", coverPic:st.coverPic!==false, check:-1, chips:false, desc:[], swait:st.swait||2, pace:st.pace||1, spell:false, backs:0, resweep:0, listen:!!st.listen, lwin:Math.min(1,Math.max(.2,st.lwin||.8)), voiceName:st.voiceName||"", tsize:st.tsize||2.2, colour:st.colour||"#FBF5E4", voice:!!st.voice, vdelay:Math.min(1,Math.max(0.1,st.vdelay||1)), mins:st.mins||8, speed:st.speed||0.6, animSp:Math.min(2,Math.max(.5,st.animSp||1)), trig:st.trig!==false, ulOn:st.ulOn!==false, redStops:!!st.redStops, ul:Math.min(100,Math.max(10,st.ul||60)), raw:st.raw||SAMPLE, reSweeping:false,
+  step:1 /* always open on Spell-Reading (Axel, 24 Dec 2026) */, view:st.view||"cards", mode:st.mode||"word", coverPic:st.coverPic!==false, check:-1, chips:false, desc:[], swait:st.swait||2, pace:st.pace||1, spell:false, backs:0, resweep:0, listen:!!st.listen, lwin:Math.min(1,Math.max(.2,st.lwin||.8)), voiceName:st.voiceName||"", tsize:st.tsize||2.2, colour:st.colour||"#FBF5E4", voice:!!st.voice, vdelay:Math.min(1,Math.max(0.1,st.vdelay||1)), mins:st.mins||8, speed:st.speed||0.6, animSp:Math.min(2,Math.max(.5,st.animSp||1)), trig:st.trig!==false, ulOn:st.ulOn!==false, redStops:!!st.redStops, ul:Math.min(100,Math.max(10,st.ul||60)), raw:st.raw||SAMPLE, level:st.level||"", story:st.story||"", guide:false, coach:st.prompts!==false, got:new Set(st.got2||[]), reSweeping:false,
   counts:st.counts||{}, manual:new Set(st.manual||[]), hiddenWords:new Set(st.hidden||[]),
   toks:[], lines:[], proper:new Set(), pos:0, k:0, chunkStart:0, phase:"read", ask:"see",
   toldHere:new Set(), sweepAt:0, covered:false, running:false, elapsed:0, lastTick:0
@@ -4117,7 +4279,7 @@ function place(force){
 
   if(S.view==="hl"){
     sl.hidden=true; lo.hidden=true;
-    hands.innerHTML="";
+    renderHands();
     if(!n || S.pos>=n){ setBands([]); lastLine=-1; return; }
     const Lh=M.idx[S.pos], boxH=lineBox(Lh), Wh=M.words[S.pos];
     const nextIdx=S.pos+1;
@@ -4127,12 +4289,12 @@ function place(force){
     if(S.step===1){
       end = S.k<=0 ? Wh.l : (S.k>=Wh.lt.length ? endFull : Wh.lt[S.k]);
     } else if(S.step===2 && S.mode==="line"){
-      lastIdx = nextLineStart(S.pos)-1; const lw=M.words[lastIdx]; end = lw.l+lw.w;
-    } else end = endFull;
+      lastIdx = clauseEnd(S.pos); const lw=M.words[lastIdx]; end = lw.l+lw.w;
+    } else end = S.hold ? Wh.l : endFull;
     /* Spell-Reading: the band sits on the word being spelled. It shows only the letter just
        revealed, then the whole word once every letter has been spelled. */
-    if(S.step===1){
-      const len=Wh.lt.length;
+    if(S.step===1||S.spell){
+      const len=S.step>1&&S.k>=Wh.lt.length?-1:Wh.lt.length;
       if(S.pos!==lastSent){ $("sweeps").innerHTML=""; lastSent=S.pos; }
       let l1, r1, pad=3;
       if(S.k<=0){ l1=Wh.l; r1=Wh.l; pad=0; }
@@ -4166,7 +4328,7 @@ function place(force){
     let anim=null;
     if(!force){
       if(S.step===2 && S.mode==="line") anim={from:null, dur:.6, delay:0, ease:"ease"};
-      else if(S.phase!=="ask" && !S.spell){
+      else if(!S.hold && S.phase!=="ask" && !S.spell){
         const d=sweepDur()/1000, el=(performance.now()-S.sweepAt)/1000;
         if(el<d){
           const startX = segs.length && segs[segs.length-1].left>Wh.l ? segs[segs.length-1].left : Wh.l;
@@ -4183,7 +4345,7 @@ function place(force){
 
   setBands([]); lastSent=-1;
   sl.hidden=false; lo.hidden=false;
-  const key=[S.step,S.pos,S.k,S.mode,S.phase,S.tsize,S.spell,S.resweep,S.check,S.coverPic].join("|");
+  const key=[S.step,S.pos,S.k,S.mode,S.phase,S.tsize,S.spell,S.resweep,S.check,S.coverPic,S.hold].join("|");
   if(key===lastKey && !force) return;
   lastKey=key; clearTimeout(pend); clearTimeout(lowPend);
   renderHands();
@@ -4192,7 +4354,8 @@ function place(force){
     sl.style.transition="left .5s ease"; sl.style.left=M.W+"px";
     lo.style.top=M.H+"px"; lastLine=-1; return;
   }
-  const L=M.idx[S.pos], box=lineBox(L), W=M.words[S.pos];
+  const at=S.step===2&&S.mode==="line"?clauseEnd(S.pos):S.pos; /* the cards sit on the last line of the clause */
+  const L=M.idx[at], box=lineBox(L), W=M.words[at];
   const newLine = L!==lastLine, firstLine = lastLine<0; lastLine=L;
   /* On a new line the top card first goes back to the left (and down onto the new line, which the
      lower card still covers); only then does the lower card drop to reveal the line (Axel, 5 Nov 2026). */
@@ -4207,13 +4370,14 @@ function place(force){
   const wordEnd=Math.min(M.W, onSameLine ? (W.end + nx.l)/2 : W.end + M.sp);
   if(S.step===1 || (S.spell && S.phase==="read")){
     to = S.k<=0 ? W.l : (S.k>=W.lt.length ? wordEnd : W.lt[S.k]);
+    if(S.step===1||S.spell) to = S.k<=0 ? W.l+3 : (S.k<W.lt.length ? W.lt[S.k]+3 : (onSameLine ? nx.l+3 : wordEnd+3));
     if(S.spell && S.k<=0) dur="left .15s ease";
   } else if(S.step===2&&S.mode==="line"){
-    to = M.W; dur="left .6s ease";
+    { const after=M.words[at+1]; to = Math.min(M.W, after&&M.idx[at+1]===L ? (W.end+after.l)/2 : W.end+M.sp); } dur="left .6s ease";
   } else {
-    to = wordEnd;
+    to = S.hold ? W.l : wordEnd;
     const d=sweepDur()/1000, el=(performance.now()-S.sweepAt)/1000;
-    if(S.phase!=="ask" && el<d){ from = W.l + (to-W.l)*Math.max(0,el/d); dur=`left ${Math.max(.05,d-Math.max(0,el))}s linear`; }
+    if(!S.hold && S.phase!=="ask" && el<d){ from = W.l + (to-W.l)*Math.max(0,el/d); dur=`left ${Math.max(.05,d-Math.max(0,el))}s linear`; }
   }
   if(force){ sl.style.transition="none"; setTop(); sl.style.left=to+"px"; return; }
   const go=()=>{
@@ -4235,6 +4399,8 @@ function place(force){
   keepInView(box.top);
 }
 let lastSent=-1;
+function clauseStart(p){ let i=Math.min(p,S.toks.length-1); while(i>0 && !S.toks[i-1].stop && !S.toks[i].start) i--; return i; }
+function clauseEnd(p){ let i=p; while(i<S.toks.length-1 && !S.toks[i].stop && !S.toks[i+1].start) i++; return i; }
 function sentStart(p){ let i=p; while(i>0 && !S.toks[i].start) i--; return i; }
 function setBands(segs, force, anim){
   const c=$("sweeps");
@@ -4270,13 +4436,18 @@ function keepInView(top){
   const rd=$("reader"), y=top+$("page").offsetTop;
   if(y-rd.scrollTop>rd.clientHeight*.55 || y<rd.scrollTop+8) rd.scrollTo({top:Math.max(0,y-rd.clientHeight*.22),behavior:"smooth"});
 }
+/* everything from the start of the passage being pictured to the end of the page */
+function hlCover(){
+  const o=M.words[S.chunkStart], L=M.idx[S.chunkStart], b=lineBox(L), under=b.top+b.height;
+  return `<div class="hand" style="left:${o.l-6}px;right:-8px;top:${b.top}px;height:${b.height}px"></div>`+
+         `<div class="hand" style="left:-8px;right:-8px;top:${under-4}px;height:${Math.max(0,M.H-under+4)}px"></div>`;
+}
 function renderHands(){
   const h=$("hands");
-  if(S.view==="hl"){ h.innerHTML=""; return; }
   if(S.step!==3||S.phase!=="ask"||!M){ h.innerHTML=""; return; }
   const rows={};
   for(let i=S.chunkStart;i<=S.pos&&i<S.toks.length;i++){ const L=M.idx[i], o=M.words[i]; rows[L]=rows[L]?{a:rows[L].a,b:o.l+o.w}:{a:o.l,b:o.l+o.w}; }
-  let out=!S.coverPic?"":Object.entries(rows).map(([L,r])=>{ const b=lineBox(+L); return `<div class="hand" style="left:${r.a-6}px;width:${r.b-r.a+12}px;top:${b.top}px;height:${b.height}px"></div>`; }).join("");
+  let out=!S.coverPic?"":S.view==="hl"?hlCover():Object.entries(rows).map(([L,r])=>{ const b=lineBox(+L); return `<div class="hand" style="left:${r.a-6}px;width:${r.b-r.a+12}px;top:${b.top}px;height:${b.height}px"></div>`; }).join("");
   if(S.check>=0){ const o=M.words[S.check], b=lineBox(M.idx[S.check]); out+=`<div class="peek" style="left:${o.l}px;top:${b.top+M.g*.5}px;height:${b.height-M.g}px">${esc(S.toks[S.check].w.replace(/[^\p{L}\p{N}'’-]/gu,""))}</div>`; }
   h.innerHTML=out;
 }
@@ -4314,22 +4485,22 @@ function renderControls(){
   else if(end){ hint="The end."; h=B("Read again","restart","","main"); }
   else if(S.step===1){
     const wl=[...S.toks[S.pos].w].length;
-    h=B(S.view==="hl"&&S.k===wl?"Whole word":(S.view==="hl"&&S.k>wl?"Next word":"Reveal letter"),"next","→","main")+B("Back","back","←")+B("Cover","cover","C");
+    h=B(S.view==="hl"&&S.k===wl?"Whole word":(S.view==="hl"&&S.k>wl?"Next word":(S.view!=="hl"&&S.k>=wl?"Next word":"Reveal letter")),"next","→","main")+B("Back","back","←")+B("Cover","cover","C");
   } else if(S.step===2 && S.mode==="line"){
     hint="Tap any word you had to say. Tap an underlined word for its meaning card.";
-    h=B("Next line","next","→","main")+B("Back","back","←")+B("Cover","cover","C");
+    h=B("Next","next","→","main")+B("Back","back","←")+B("Cover","cover","C");
   } else if(S.step===2){
     if(S.spell) hint = "Spell the word, one letter at a time.";
     else if(S.backs===1) hint = "Second sweep — say the word if it comes to you.";
-    h=B(sssNext("Next word"),"next","→","main")+B(told?"Said it ✓":(S.voice?"Say the word":"Helper said it"),"told","↑",told?"on":"")+B(sssBack(),"back","←")+B("Cover","cover","C");
+    h=B(sssNext("Next word"),"next","→","main")+B(told?"Said it ✓":(S.voice?"Say the word":"Helper said it"),"told","↑",told?"on":"")+(S.spell?"":B(sssBack(),"back","←"))+(S.pos>0?B("Back","prev",S.spell?"←":"B"):"")+B("Cover","cover","C");
   } else if(S.phase==="ask"){
     if(S.check>=0) hint=`Ask: <b>How is “${esc(cleanW(S.toks[S.check].w))}” in your picture?</b>`;
     else hint = S.ask==="see" ? `Ask: <b>What do you see?</b>` : `Ask: <b>What do you feel?</b> or <b>What does that mean to you?</b>`;
     h=B("Next","next","→","main")+B(S.ask==="see"?"Ask 'feel'":"Ask 'see'","ask","F")+B(S.check>=0?"Point out another word":"Point out a missing word","chips","W",S.chips?"on":"")+(S.coverPic?B("Show words","show",""):"");
   } else {
     if(S.spell) hint="Spell the word, one letter at a time.";
-    else if(S.toks[S.pos].stop) hint=S.coverPic?"STOP sign. When the word is read, Next covers the words and you ask.":"STOP sign. When the word is read, press Next and ask.";
-    h=B("Next","next","→","main")+(S.toks[S.pos].stop&&!S.spell?B("Next word, no question","skip","N"):"")+B(told?"Said it ✓":(S.voice?"Say the word":"Helper said it"),"told","↑",told?"on":"")+B(sssBack(),"back","←")+B("Cover","cover","C");
+    else if(S.toks[S.pos].stop) hint=S.coverPic?"STOP sign. When the word is read, press Cover and ask.":"STOP sign. When the word is read, press Cover and ask.";
+    h=B(S.toks[S.pos].stop?sssNext("Next"):sssNext("Next word"),"next","→","main")+B(told?"Said it ✓":(S.voice?"Say the word":"Helper said it"),"told","↑",told?"on":"")+(S.spell?"":B(sssBack(),"back","←"))+(S.pos>S.chunkStart?B("Back","prev",S.spell?"←":"B"):"")+B("Cover","cover","C");
   }
   if(S.elapsed>=S.mins*60 && S.running) hint = hint || "Time is up. Finish at the next full stop.";
   if(S.note) hint=esc(S.note);
@@ -4346,14 +4517,14 @@ function renderDrawer(){
   $("coverField").hidden=S.step!==3;
   $("coverSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.cov==="1")===S.coverPic)));
   $("speedField").hidden=S.step===1; if(window.skipNote) skipNote();
-  $("trigOn").checked=!!S.trig; $("redStops").checked=!!S.redStops; document.body.classList.toggle("red-stops",!!S.redStops);
+  $("trigOn").checked=!!S.trig; $("redStops").checked=!!S.redStops; document.body.classList.toggle("red-stops",!!S.redStops); document.body.classList.toggle("view-hl",S.view==="hl"); 
   $("ulOnRow").hidden=!S.trig; $("ulField").hidden=!S.trig||!S.ulOn; $("ulOn").checked=!!S.ulOn;
   $("ulStr").value=S.ul; $("ulStrOut").textContent=S.ul+"%";
   $("animSp").value=S.animSp; $("animSpOut").textContent=(S.animSp===1?"normal":S.animSp<1?S.animSp+"× (slower)":S.animSp+"× (faster)");
   $("mins").value=S.mins; $("minsOut").textContent=S.mins+" min";
-  $("swait").value=S.swait; $("swaitOut").textContent=S.swait.toFixed(1)+" s"; $("swaitField").hidden=S.step===1;
+  $("swait").value=S.swait; $("swaitOut").textContent=S.swait.toFixed(1)+" s"; $("swaitField").hidden=true;
   $("pace").value=S.pace; $("paceOut").textContent=S.pace.toFixed(1)+" s per letter"; $("paceField").hidden=S.step===1;
-  $("speed").value=S.speed; $("speedOut").textContent=S.speed.toFixed(2)+" s per letter";
+  $("speed").min=S.step===3?0.05:0.1; $("speed").value=Math.max(+$("speed").min,S.speed); $("speedOut").textContent=Math.max(+$("speed").min,S.speed).toFixed(2)+" s per letter";
   const list=masteryList();
   const names=[...new Set(S.toks.filter(t=>isProper(t.key)&&t.key!=="i").map(t=>t.w.replace(/[^\p{L}'’-]/gu,"")))];
   $("wordList").innerHTML=(list.length?`<div class="words">${list.map(k=>`<span>${esc(k)}<button data-rm="${esc(k)}" aria-label="Remove ${esc(k)}">×</button></span>`).join("")}</div>`:`<div class="muted">No words yet.</div>`)
@@ -4367,8 +4538,9 @@ function renderLB(t){
   $("lbTabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.t===t)));
   let h;
   if(t===0){
-    h=`<div>Three Davis exercises in one app. Work through them in order.</div>
+    h=`<div>Three Davis reading exercises, one after another.</div>
     <div><button class="linkish wel-link" data-welcome>About SweepReader: how to use it, and why</button></div>
+    
     
     
     
@@ -4425,7 +4597,7 @@ function pickVoice(){
   sel.disabled=!list.length;
 }
 /* a single word is spoken in lower case, except "I", so a capital letter is never read out as "capital A" (Axel, 16 Nov 2026) */
-function spoken(t){ t=String(t); return (/\s/.test(t.trim())||t==='I')?t:t.toLowerCase(); }
+function spoken(t){ t=String(t).replace('(one/s)','one or ones').replace(/[()]/g,''); return (/\s/.test(t.trim())||t==='I')?t:t.toLowerCase(); }
 function sayNow(text){ text=spoken(text); try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); if(voicePick) u.voice=voicePick; u.lang=voicePick?voicePick.lang:"en-GB"; u.rate=0.8; speechSynthesis.speak(u); }catch(e){} }
 try{ speechSynthesis.onvoiceschanged=pickVoice; }catch(e){}
 function cancelVoice(){ clearTimeout(voiceTimer); voiceTimer=null; clearPending(); clearAuto(); try{ speechSynthesis.cancel(); }catch(e){} }
@@ -4449,7 +4621,8 @@ function render(){
   $("stepSel").value=String(S.step);
   updateMarks(); place(false); renderControls(); renderDrawer();
   $("cover").hidden=!S.covered;
-  renderVoice(); renderMic();
+  { const c=$("hlChart"); if(!c.firstElementChild) c.innerHTML=$("stopChart").innerHTML; c.hidden=!(S.view==="hl"&&S.step===3&&S.pos<S.toks.length); }
+  renderVoice(); renderMic(); renderCoach();
   if(openCard) placeCard();
 }
 
@@ -4795,12 +4968,13 @@ function autoStep(){
   S.k++; render();
   if(S.k===len) spelled(); else autoTimer=setTimeout(autoStep,S.pace*1000);
 }
-function sweepDur(){ return letters(S.toks[S.pos].w)*S.speed*1000*(S.backs===1?1.2:1); }
+function sweepDur(){ return letters(S.toks[S.pos].w)*Math.max(S.step===3?0.05:0.1,S.speed)*1000*(S.backs===1?1.2:1); }
 function autoSecondSweep(){
   if(S.covered||S.backs!==0||S.spell||S.phase!=="read"||S.pos>=S.toks.length) return;
   S.backs=1; S.resweep++; S.sweepAt=performance.now()+500; render(); scheduleSecondSweep();
 }
 function scheduleSecondSweep(){
+  return; /* "Spell it" is always tapped */
   const d=sweepDur(), end=S.sweepAt+d;
   const wait = S.swait * 2 * 1000;
   if(S.listen&&rec&&expectWord(S.pos,S.sweepAt,end,{wait,onMiss:startAutoSpell})) return;
@@ -4813,6 +4987,8 @@ function missed(){
   if(S.step>1 && !S.toldHere.has(i)){ toggleTold(i); updateMarks(); renderControls(); renderDrawer(); }
 }
 function armSweep(){
+  if(S.hold&&S.step===2&&S.mode==="line") S.hold=false;
+  if(S.hold) return;
   if(!S.listen||S.step===1||(S.step===2&&S.mode==="line")||S.phase!=="read"||S.pos>=S.toks.length) return;
   expectWord(S.pos,S.sweepAt,S.sweepAt+sweepDur(),{wait:2000,onMiss:autoSecondSweep});
 }
@@ -4832,6 +5008,7 @@ function toggleListen(){
    ============================================================ */
 function advanceWord(){ cancelVoice(); S.pos++; S.sweepAt=performance.now(); S.spell=false; S.k=0; S.backs=0; }
 function spelled(){
+  if(S.step>1) return; /* the word is said only when "Say the word" is tapped */
   const now=performance.now(), i=S.pos;
   if(expectWord(i,now,now+500)) return;
   if(S.voice){ speakLater(S.toks[i].w,500); if(!S.toldHere.has(i)) toggleTold(i); }
@@ -4839,7 +5016,14 @@ function spelled(){
 function act(a,arg){
   const n=S.toks.length, end=S.pos>=n;
   if(S.covered && a!=="cover") return;
+  if(S.hold&&(a==="next"||a==="back"||a==="skip")){ release(); return; }
+  if(a==="cover"&&!S.covered&&!end&&S.step===3&&S.phase==="read"&&!S.spell&&S.toks[S.pos].stop) a="next";
+  if(a==="back"&&S.step>1&&!(S.step===2&&S.mode==="line")&&S.phase==="read"&&S.spell) a="prev";
   switch(a){
+    case "prev":
+      if(S.step<2||(S.step===2&&S.mode==="line")||S.phase!=="read"||S.pos<=(S.step===3?S.chunkStart:0)) return;
+      cancelVoice(); closeCard(); S.pos--; S.spell=false; S.k=0; S.backs=0; S.sweepAt=performance.now();
+      break;
     case "next":
       if(end) return;
       closeCard();
@@ -4847,9 +5031,9 @@ function act(a,arg){
       if(S.step===1){
         let len=[...S.toks[S.pos].w].length;
         if(S.k>=len+(S.view==="hl"?1:0)){ cancelVoice(); S.pos++; S.k=0; if(S.pos>=n) break; len=[...S.toks[S.pos].w].length; }
-        S.k++; if(S.k===len){ const now=performance.now(); if(!expectWord(S.pos,now,now+500)) speakLater(S.toks[S.pos].w,500); }
+        S.k++; if(S.k===len){ const now=performance.now(); if(!expectWord(S.pos,now,now+500)) speakLater(S.toks[S.pos].w,1000); }
       }
-      else if(S.step===2&&S.mode==="line"){ S.pos=nextLineStart(S.pos); }
+      else if(S.step===2&&S.mode==="line"){ S.pos=clauseEnd(S.pos)+1; }
       else if(S.spell && S.phase==="read" && S.k<[...S.toks[S.pos].w].length){ const wasAuto=!!autoTimer; clearAuto(); S.k++; if(S.k===[...S.toks[S.pos].w].length) spelled(); else if(wasAuto) autoTimer=setTimeout(autoStep,S.pace*1000); }
       else if(S.step===2) advanceWord();
       else if(S.phase==="ask"){ advanceWord(); S.chunkStart=S.pos; S.phase="read"; S.ask="see"; S.check=-1; S.chips=false; }
@@ -4858,7 +5042,7 @@ function act(a,arg){
       break;
     case "back": cancelVoice(); closeCard();
       if(S.step===1){ if(S.k>1||(S.k===1&&S.pos===0)) S.k--; else if(S.pos>0){ S.pos--; S.k=[...S.toks[S.pos].w].length+(S.view==="hl"?1:0); } }
-      else if(S.step===2&&S.mode==="line"){ const cur=S.pos>=n?n:lineStart(S.pos); if(cur>0) S.pos=lineStart(cur-1); }
+      else if(S.step===2&&S.mode==="line"){ const cur=S.pos>=n?n:clauseStart(S.pos); if(cur>0) S.pos=clauseStart(cur-1); }
       else if(S.phase==="read"&&!end){
         if(S.backs===0){ S.backs=1; S.resweep++; S.sweepAt=performance.now()+500; S.reSweeping=true; }
         else if(S.backs===1){ S.backs=2; S.spell=true; S.k=0; }
@@ -4892,7 +5076,7 @@ function act(a,arg){
     default: return;
   }
   render();
-  if((a==="next"||a==="skip")&&!S.spell) armSweep();
+  if((a==="next"||a==="skip"||a==="prev")&&!S.spell) armSweep();
   if(a==="back"&&S.backs===1&&!S.spell) scheduleSecondSweep();
 }
 
@@ -4907,8 +5091,8 @@ function frame(now){
   const done=pct>=100; if($("bar").classList.contains("done")!==done){ $("bar").classList.toggle("done",done); renderControls(); }
   requestAnimationFrame(frame);
 }
-function startSession(){ $("startOverlay").hidden=true; S.running=true; S.elapsed=0; S.sweepAt=performance.now(); lastKey=""; render(); if(S.listen){ startRec(); armSweep(); } }
-function openStart(){ S.running=false; $("startOverlay").hidden=false; $("startGo").focus(); }
+function startSession(){ $("startOverlay").hidden=true; S.running=true; S.elapsed=0; S.sweepAt=performance.now(); setHold(); lastKey=""; render(); if(S.listen){ startRec(); armSweep(); } }
+function openStart(){ S.running=false; S.got.delete("s1-start"); $("coach").hidden=true; $("startOverlay").hidden=false; $("startGo").focus(); }
 function openText(){ closeDrawer(); closeCard(); $("textInput").value=S.raw; $("textOverlay").hidden=false; $("textInput").focus(); }
 function openDrawer(){ closeCard(); renderDrawer(); $("drawer").hidden=false; $("shade").hidden=false; $("helperBtn").setAttribute("aria-expanded","true"); $("closeDrawer").focus(); }
 function closeDrawer(){ $("drawer").hidden=true; $("shade").hidden=true; $("helperBtn").setAttribute("aria-expanded","false"); }
@@ -4946,10 +5130,13 @@ $("slider").addEventListener("click", e=>{ e.stopPropagation(); if(openCard){ cl
 /* Two-card view: a tap on the large lower card (the one covering the lines below) also makes the next move (Axel, 14 Nov 2026). */
 $("lower").addEventListener("click", e=>{ if(S.view==="hl") return; e.stopPropagation(); if(openCard){ closeCard(); return; } act("next"); });
 
+$("coachX").onclick=e=>{ e.stopPropagation(); shutCoach(); }; $("coach").addEventListener("click",e=>e.stopPropagation());
+$("coachGot").onclick=gotIt; $("coachPrev").onclick=()=>coPage(false); $("coachNext").onclick=()=>coPage(true); $("coachAll").onclick=allPrompts;
+$("coachOn").checked=S.coach; $("coachOn").onchange=e=>setCoach(e.target.checked); addEventListener("resize",renderCoach);
 $("helperBtn").onclick=openDrawer; $("closeDrawer").onclick=closeDrawer; $("shade").onclick=closeDrawer;
-$("stepSel").addEventListener("change",e=>{ S.step=+e.target.value; e.target.blur(); cancelVoice(); reset(); saveStore(); closeDrawer(); lastKey=""; lastSent=-1; $("sweeps").innerHTML=""; if(!S.running) S.running=true; render(); if(S.listen){ startRec(); armSweep(); } });
+$("stepSel").addEventListener("change",e=>{ S.step=+e.target.value; e.target.blur(); cancelVoice(); reset(); setHold(); saveStore(); closeDrawer(); lastKey=""; lastSent=-1; $("sweeps").innerHTML=""; if(!S.running) S.running=true; render(); if(S.listen){ startRec(); armSweep(); } });
 $("viewSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; S.view=b.dataset.view; saveStore(); lastKey=""; render(); });
-$("modeSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; S.mode=b.dataset.mode; if(S.pos<S.toks.length&&S.mode==="line") S.pos=lineStart(S.pos); S.sweepAt=performance.now(); saveStore(); render(); });
+$("modeSeg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; S.mode=b.dataset.mode; if(S.mode==="line") S.hold=false; if(S.pos<S.toks.length&&S.mode==="line") S.pos=clauseStart(S.pos); S.sweepAt=performance.now(); saveStore(); render(); });
 $("redStops").onchange=e=>{ S.redStops=e.target.checked; saveStore(); renderDrawer(); };
 $("trigOn").onchange=e=>{ S.trig=e.target.checked; saveStore(); buildPassage(); render(); renderDrawer(); };
 $("ulOn").onchange=e=>{ S.ulOn=e.target.checked; saveStore(); applyUl(); renderDrawer(); };
@@ -4980,12 +5167,13 @@ $("wordList").addEventListener("click",e=>{ const b=e.target.closest("[data-rm]"
 $("startGo").onclick=startSession;
 $("textCancel").onclick=()=>{ $("textOverlay").hidden=true; };
 $("textSample").onclick=()=>{ $("textInput").value=SAMPLE; };
-$("textUse").onclick=()=>{ const v=$("textInput").value.trim(); if(!v){ $("textInput").focus(); return; } load(v); $("textOverlay").hidden=true; render(); openStart(); };
+$("textUse").onclick=()=>{ const v=$("textInput").value.trim(); if(!v){ $("textInput").focus(); return; } S.level=""; S.story=""; load(v); renderPicker(); $("textOverlay").hidden=true; render(); openStart(); };
 
 document.addEventListener("keydown",e=>{
   if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)) return;
-  if(!$("startOverlay").hidden){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); startSession(); } return; }
+  if(!$("startOverlay").hidden){ if(e.target.closest&&e.target.closest("#picker")) return; if(e.key==="Enter"||e.key===" "){ e.preventDefault(); startSession(); } return; }
   if(!$("textOverlay").hidden){ if(e.key==="Escape") $("textOverlay").hidden=true; return; }
+  if((e.key==="Enter"||e.key===" ")&&e.target.closest&&e.target.closest("#coach")) return;
   if(!$("lightbox").hidden){ if(e.key==="Escape") closeLB(); return; }
   if(!$("drawer").hidden){ if(e.key==="Escape") closeDrawer(); return; }
   const k=e.key;
@@ -4996,16 +5184,18 @@ document.addEventListener("keydown",e=>{
   else if(k==="ArrowDown"){ if(openCard){ e.preventDefault(); closeCard(); } }
   else if(k==="ArrowUp"){ e.preventDefault(); if(S.step===1){ if(S.pos<S.toks.length) sayNow(S.toks[S.pos].w.replace(/[^\p{L}\p{N}'’-]/gu,"")); } else act("told"); }
   else if(k==="c"||k==="C"){ act("cover"); }
+  else if(k==="b"||k==="B"){ act("prev"); }
   else if(k==="f"||k==="F"){ act("ask"); }
   else if(k==="w"||k==="W"){ act("chips"); }
-  else if(k==="n"||k==="N"){ act("skip"); }
+  
   else if(k==="v"||k==="V"){ act("voice"); }
   else if(k==="l"||k==="L"){ toggleListen(); }
   else if(k==="i"||k==="I"){ openLB(); }
   else if(k==="Escape"){ if(openCard) closeCard(); else if(S.covered) act("cover"); }
 });
 
-load(S.raw);
+S.toks=tokenize(storyText()); S.proper=findProper(S.toks); reset(); buildPassage();
+renderPicker(); $("picker").addEventListener("click",pickerClick);
 applyColour();
 render();
 openStart();
@@ -5072,7 +5262,7 @@ const DICT={"ex":{"a":[["I have a red ball.","I have one red ball."]],"an":[["I 
   $d("dictAZ").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(L=>`<button data-l="${L}" aria-label="Words starting with ${L}">${L}</button>`).join("");
 
   /* ---- entry ---- */
-  function marked(sent,def){ let out=esc(sent), hit=false;
+  function marked(sent,def){ def=def.replace(/\s*\([^)]*\)/g,""); let out=esc(sent), hit=false;
     (def.includes("/")?def.split("/").map(s=>s.trim()):[def]).forEach(p=>{ const i=out.toLowerCase().indexOf(esc(p).toLowerCase()); if(i>=0){ hit=true; out=out.slice(0,i)+"<mark>"+out.slice(i,i+esc(p).length)+"</mark>"+out.slice(i+esc(p).length); } });
     if(hit) return out;
     // only part of the meaning fits the sentence ("cause me to"): mark its words one by one, in order
